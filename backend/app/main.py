@@ -1,8 +1,23 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from kubernetes.client.exceptions import ApiException
+from urllib3.exceptions import HTTPError
 
 from app.core.config import settings
-from app.api import health, cluster
+
+from app.core.exceptions import (
+    kubernetes_exception_handler,
+    kubernetes_connection_handler
+)
+
+from app.api import (
+    health,
+    cluster,
+    deployments,
+    pods,
+    events,
+    services
+)
 
 
 app = FastAPI(
@@ -14,6 +29,8 @@ app = FastAPI(
     )
 )
 
+
+# CORS configuration
 
 app.add_middleware(
     CORSMiddleware,
@@ -27,15 +44,27 @@ app.add_middleware(
 )
 
 
-app.include_router(
-    health.router,
-    prefix="/api"
+# Global exception handlers
+
+app.add_exception_handler(
+    ApiException,
+    kubernetes_exception_handler
 )
 
-app.include_router(
-    cluster.router,
-    prefix="/api"
+app.add_exception_handler(
+    HTTPError,
+    kubernetes_connection_handler
 )
+
+
+# Register API routers
+
+app.include_router(health.router, prefix="/api")
+app.include_router(cluster.router, prefix="/api")
+app.include_router(deployments.router, prefix="/api")
+app.include_router(pods.router, prefix="/api")
+app.include_router(events.router, prefix="/api")
+app.include_router(services.router, prefix="/api")
 
 
 @app.get("/")
