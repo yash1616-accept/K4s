@@ -12,7 +12,6 @@ data:
   K8S_CONTEXT: {{ .Values.config.k8sContext | quote }}
   K8S_IN_CLUSTER: {{ .Values.config.k8sInCluster | quote }}
   JWT_ALGORITHM: {{ .Values.config.jwtAlgorithm | quote }}
-  ACCESS_TOKEN_EXPIRE_MINUTES: {{ .Values.config.accessTokenExpireMinutes | quote }}
   AGENT_OFFLINE_SECONDS: {{ .Values.config.agentOfflineSeconds | quote }}
   CORS_ORIGINS: {{ .Values.config.corsOrigins | quote }}
   BACKEND_UPSTREAM: "{{ include "kubedeploy-platform.fullname" . }}-backend:{{ .Values.backend.service.port }}"

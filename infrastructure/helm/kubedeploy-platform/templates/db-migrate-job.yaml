@@ -23,6 +23,10 @@ spec:
         runAsNonRoot: true
         runAsUser: 10001
         runAsGroup: 10001
+        fsGroup: 10001
+      volumes:
+        - name: tmp
+          emptyDir: {}
       containers:
         - name: alembic-migrate
           image: {{ include "kubedeploy-platform.backendImage" . }}
@@ -35,8 +39,12 @@ spec:
                 name: {{ .Values.existingSecret }}
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           resources:
             {{- toYaml .Values.migration.resources | nindent 12 }}
 {{- end }}

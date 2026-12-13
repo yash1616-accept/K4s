@@ -36,6 +36,16 @@ spec:
         {{- include "kubedeploy-platform.labels" . | nindent 8 }}
         app.kubernetes.io/component: postgres
     spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 70
+        runAsGroup: 70
+        fsGroup: 70
+      volumes:
+        - name: pg-run
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
       containers:
         - name: postgres
           image: "{{ .Values.postgresql.image.repository }}:{{ .Values.postgresql.image.tag }}"
@@ -61,6 +71,11 @@ spec:
                   key: POSTGRES_PASSWORD
             - name: PGDATA
               value: /var/lib/postgresql/data/pgdata
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           resources:
             {{- toYaml .Values.postgresql.resources | nindent 12 }}
           readinessProbe:
@@ -75,11 +90,15 @@ spec:
             initialDelaySeconds: 15
             periodSeconds: 10
             timeoutSeconds: 3
-          {{- if .Values.postgresql.persistence.enabled }}
           volumeMounts:
+            {{- if .Values.postgresql.persistence.enabled }}
             - name: postgres-data
               mountPath: /var/lib/postgresql/data
-          {{- end }}
+            {{- end }}
+            - name: pg-run
+              mountPath: /var/run/postgresql
+            - name: tmp
+              mountPath: /tmp
   {{- if .Values.postgresql.persistence.enabled }}
   volumeClaimTemplates:
     - metadata:

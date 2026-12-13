@@ -20,6 +20,10 @@ spec:
         runAsNonRoot: true
         runAsUser: 10002
         runAsGroup: 10002
+        fsGroup: 10002
+      volumes:
+        - name: tmp
+          emptyDir: {}
       containers:
         - name: agent
           image: {{ include "kubedeploy-agent.image" . }}
@@ -31,8 +35,12 @@ spec:
                 name: {{ .Values.existingSecret }}
           securityContext:
             allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
           livenessProbe:
             exec:
               command: ["python", "-c", "import kubedeploy_agent; print(kubedeploy_agent.__version__)"]
