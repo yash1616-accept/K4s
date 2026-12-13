@@ -1,4 +1,3 @@
-from app.models.user import User
 from app.models.activity import ActivityLog
 from app.models.cluster import (
     AgentCredential,
@@ -7,3 +6,14 @@ from app.models.cluster import (
     ClusterSnapshot,
     OperationJob,
 )
+from app.models.user import User
+
+__all__ = [
+    "ActivityLog",
+    "AgentCredential",
+    "Cluster",
+    "ClusterEnrollmentToken",
+    "ClusterSnapshot",
+    "OperationJob",
+    "User",
+]
