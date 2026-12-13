@@ -1,0 +1,6 @@
+KubeDeploy Agent has been installed in namespace {{ .Release.Namespace }}.
+
+1. Ensure "{{ .Values.existingSecret }}" contains ENROLLMENT_TOKEN (or rotated AGENT_TOKEN).
+2. Agent will connect outbound to: {{ .Values.controlPlaneUrl }}
+3. Monitor agent logs:
+   kubectl logs -n {{ .Release.Namespace }} -l app.kubernetes.io/instance={{ .Release.Name }} -f

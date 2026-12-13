@@ -1,0 +1,20 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "kubedeploy-platform.fullname" . }}-config
+  labels:
+    {{- include "kubedeploy-platform.labels" . | nindent 4 }}
+data:
+  APP_NAME: {{ .Values.config.appName | quote }}
+  APP_VERSION: {{ .Values.config.appVersion | quote }}
+  APP_ENV: {{ .Values.config.appEnv | quote }}
+  K8S_NAMESPACE: {{ .Values.workloadsNamespace | quote }}
+  K8S_CONTEXT: {{ .Values.config.k8sContext | quote }}
+  K8S_IN_CLUSTER: {{ .Values.config.k8sInCluster | quote }}
+  JWT_ALGORITHM: {{ .Values.config.jwtAlgorithm | quote }}
+  ACCESS_TOKEN_EXPIRE_MINUTES: {{ .Values.config.accessTokenExpireMinutes | quote }}
+  AGENT_OFFLINE_SECONDS: {{ .Values.config.agentOfflineSeconds | quote }}
+  CORS_ORIGINS: {{ .Values.config.corsOrigins | quote }}
+  BACKEND_UPSTREAM: "{{ include "kubedeploy-platform.fullname" . }}-backend:{{ .Values.backend.service.port }}"
+  POSTGRES_USER: {{ .Values.postgresql.username | quote }}
+  POSTGRES_DB: {{ .Values.postgresql.database | quote }}

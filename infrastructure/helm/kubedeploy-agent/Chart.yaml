@@ -1,0 +1,12 @@
+apiVersion: v2
+name: kubedeploy-agent
+description: Lightweight outbound Kubernetes agent for connecting clusters to a self-hosted KubeDeploy control plane
+type: application
+version: 0.5.0
+appVersion: "0.3.0"
+keywords:
+  - kubernetes
+  - agent
+  - kubedeploy
+  - multi-cluster
+home: https://github.com/your-org/kubedeploy

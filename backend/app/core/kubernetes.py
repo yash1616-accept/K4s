@@ -11,6 +11,7 @@ def get_api_client():
         config.load_incluster_config()
     else:
         config.load_kube_config(
+            config_file=settings.k8s_kubeconfig_path,
             context=settings.k8s_context
         )
 

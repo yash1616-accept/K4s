@@ -1,0 +1,92 @@
+from types import SimpleNamespace
+from unittest.mock import MagicMock
+
+import pytest
+
+from kubedeploy_agent.k8s_executor import collect_snapshot, execute_typed_operation
+
+
+def test_rejects_disallowed_operation():
+    core_api = MagicMock()
+    apps_api = MagicMock()
+
+    with pytest.raises(ValueError, match="not in the agent allowlist"):
+        execute_typed_operation(
+            operation_type="EXEC_SHELL",
+            payload={"cmd": "rm -rf /"},
+            core_api=core_api,
+            apps_api=apps_api,
+            default_namespace="workloads",
+        )
+
+
+def test_scale_deployment_validates_bounds_and_patches():
+    core_api = MagicMock()
+    apps_api = MagicMock()
+    apps_api.patch_namespaced_deployment_scale.return_value = SimpleNamespace(
+        spec=SimpleNamespace(replicas=3)
+    )
+
+    result = execute_typed_operation(
+        operation_type="SCALE_DEPLOYMENT",
+        payload={"name": "demo-nginx", "replicas": 3},
+        core_api=core_api,
+        apps_api=apps_api,
+        default_namespace="workloads",
+    )
+    assert result["desired_replicas"] == 3
+    apps_api.patch_namespaced_deployment_scale.assert_called_once()
+
+    with pytest.raises(ValueError, match="between 0 and 10"):
+        execute_typed_operation(
+            operation_type="SCALE_DEPLOYMENT",
+            payload={"name": "demo-nginx", "replicas": 99},
+            core_api=core_api,
+            apps_api=apps_api,
+            default_namespace="workloads",
+        )
+
+
+def test_get_pod_logs_returns_logs():
+    core_api = MagicMock()
+    apps_api = MagicMock()
+    core_api.read_namespaced_pod_log.return_value = "2026-12-13T10:00:00Z nginx ready"
+
+    result = execute_typed_operation(
+        operation_type="GET_POD_LOGS",
+        payload={"name": "demo-nginx-abc", "tail_lines": 50},
+        core_api=core_api,
+        apps_api=apps_api,
+        default_namespace="workloads",
+    )
+    assert "nginx ready" in result["logs"]
+
+
+def test_collect_snapshot_builds_bounded_payload():
+    core_api = MagicMock()
+    apps_api = MagicMock()
+    core_api.list_node.return_value = SimpleNamespace(
+        items=[
+            SimpleNamespace(
+                metadata=SimpleNamespace(name="node-1", labels={}),
+                status=SimpleNamespace(
+                    conditions=[SimpleNamespace(type="Ready", status="True")],
+                    node_info=SimpleNamespace(
+                        kubelet_version="v1.37.0",
+                        os_image="Debian",
+                        architecture="amd64",
+                    ),
+                    capacity={"cpu": "4", "memory": "8Gi"},
+                ),
+            )
+        ]
+    )
+    apps_api.list_namespaced_deployment.return_value = SimpleNamespace(items=[])
+    core_api.list_namespaced_pod.return_value = SimpleNamespace(items=[])
+    core_api.list_namespaced_service.return_value = SimpleNamespace(items=[])
+    core_api.list_namespaced_event.return_value = SimpleNamespace(items=[])
+
+    snap = collect_snapshot(core_api, apps_api, "workloads")
+    assert snap["kubernetes_version"] == "v1.37.0"
+    assert snap["summary"]["nodes_total"] == 1
+    assert snap["summary"]["nodes_ready"] == 1

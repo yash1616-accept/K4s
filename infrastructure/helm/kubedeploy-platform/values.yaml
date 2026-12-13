@@ -1,0 +1,110 @@
+nameOverride: ""
+fullnameOverride: ""
+
+workloadsNamespace: workloads
+
+existingSecret: kubedeploy-secrets
+
+config:
+  appName: KubeDeploy
+  appVersion: "0.3.0"
+  appEnv: production
+  k8sContext: kind-kubedeploy
+  k8sInCluster: "true"
+  jwtAlgorithm: HS256
+  accessTokenExpireMinutes: "30"
+  agentOfflineSeconds: "90"
+  corsOrigins: "http://localhost:8080,http://127.0.0.1:8080,http://localhost:30080"
+
+frontend:
+  replicaCount: 1
+  image:
+    repository: ghcr.io/your-org/kubedeploy-frontend
+    tag: "0.3.0"
+    digest: ""
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 8080
+    nodePort: 30080
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 200m
+      memory: 128Mi
+
+backend:
+  replicaCount: 1
+  image:
+    repository: ghcr.io/your-org/kubedeploy-backend
+    tag: "0.3.0"
+    digest: ""
+    pullPolicy: IfNotPresent
+  service:
+    type: ClusterIP
+    port: 8000
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 384Mi
+
+postgresql:
+  enabled: true
+  image:
+    repository: postgres
+    tag: "16-alpine"
+    pullPolicy: IfNotPresent
+  database: kubedeploy
+  username: kubedeploy
+  port: 5432
+  persistence:
+    enabled: true
+    storageClass: ""
+    size: 1Gi
+  externalDatabaseUrl: ""
+  resources:
+    requests:
+      cpu: 100m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 512Mi
+
+migration:
+  enabled: true
+  backoffLimit: 3
+  resources:
+    requests:
+      cpu: 50m
+      memory: 64Mi
+    limits:
+      cpu: 250m
+      memory: 256Mi
+
+rbac:
+  create: true
+  serviceAccountName: kubedeploy-backend
+
+ingress:
+  enabled: false
+  className: ""
+  annotations: {}
+  hosts:
+    - host: kubedeploy.local
+      paths:
+        - path: /
+          pathType: Prefix
+  tls: []
+  #  - secretName: kubedeploy-tls
+  #    hosts:
+  #      - kubedeploy.local
+
+monitoring:
+  prometheusScrape: false
+  metricsPath: /metrics
+  metricsPort: "8000"

@@ -1,0 +1,47 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ include "kubedeploy-agent.fullname" . }}
+  labels:
+    {{- include "kubedeploy-agent.labels" . | nindent 4 }}
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app.kubernetes.io/instance: {{ .Release.Name }}
+      app.kubernetes.io/name: {{ include "kubedeploy-agent.name" . }}
+  template:
+    metadata:
+      labels:
+        {{- include "kubedeploy-agent.labels" . | nindent 8 }}
+    spec:
+      serviceAccountName: {{ include "kubedeploy-agent.serviceAccountName" . }}
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10002
+        runAsGroup: 10002
+      containers:
+        - name: agent
+          image: {{ include "kubedeploy-agent.image" . }}
+          imagePullPolicy: {{ .Values.image.pullPolicy }}
+          envFrom:
+            - configMapRef:
+                name: {{ include "kubedeploy-agent.fullname" . }}-config
+            - secretRef:
+                name: {{ .Values.existingSecret }}
+          securityContext:
+            allowPrivilegeEscalation: false
+            capabilities:
+              drop: ["ALL"]
+          livenessProbe:
+            exec:
+              command: ["python", "-c", "import kubedeploy_agent; print(kubedeploy_agent.__version__)"]
+            initialDelaySeconds: 10
+            periodSeconds: 30
+          readinessProbe:
+            exec:
+              command: ["python", "-c", "import kubedeploy_agent; print(kubedeploy_agent.__version__)"]
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}

@@ -16,10 +16,63 @@ services:
       - postgres_data:/var/lib/postgresql/data
 
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U kubedeploy"]
+      test: ["CMD-SHELL", "pg_isready -U kubedeploy -d kubedeploy"]
       interval: 10s
       timeout: 5s
       retries: 5
+
+  migrate:
+    build:
+      context: ./backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql+psycopg://kubedeploy:${POSTGRES_PASSWORD}@postgres:5432/kubedeploy
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+
+  backend:
+    build:
+      context: ./backend
+    container_name: kubedeploy-backend
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      APP_NAME: ${APP_NAME:-KubeDeploy}
+      APP_VERSION: ${APP_VERSION:-0.3.0}
+      APP_ENV: ${APP_ENV:-production}
+      K8S_NAMESPACE: ${K8S_NAMESPACE:-workloads}
+      K8S_CONTEXT: ${K8S_CONTEXT:-kind-kubedeploy}
+      K8S_IN_CLUSTER: ${K8S_IN_CLUSTER:-false}
+      K8S_KUBECONFIG_PATH: /home/kubedeploy/.kube/config
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
+      DATABASE_URL: postgresql+psycopg://kubedeploy:${POSTGRES_PASSWORD}@postgres:5432/kubedeploy
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-30}
+      AGENT_OFFLINE_SECONDS: ${AGENT_OFFLINE_SECONDS:-90}
+    volumes:
+      - "${KUBE_DIR:-./.kubedeploy}:/home/kubedeploy/.kube:ro"
+    ports:
+      - "127.0.0.1:8000:8000"
+
+  frontend:
+    build:
+      context: ./frontend
+    container_name: kubedeploy-frontend
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      BACKEND_UPSTREAM: backend:8000
+    ports:
+      - "8080:8080"
 
 volumes:
   postgres_data:

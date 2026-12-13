@@ -11,6 +11,8 @@ htmlcov/
 .env
 .env.*
 !.env.example
+.kubedeploy-dev.pids.json
+.kubedeploy/
 
 # Frontend
 node_modules/

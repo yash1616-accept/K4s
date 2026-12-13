@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ include "kubedeploy-agent.fullname" . }}-config
+  labels:
+    {{- include "kubedeploy-agent.labels" . | nindent 4 }}
+data:
+  CONTROL_PLANE_URL: {{ .Values.controlPlaneUrl | quote }}
+  VERIFY_TLS: {{ .Values.verifyTls | quote }}
+  CLUSTER_NAMESPACE: {{ .Values.workloadsNamespace | quote }}
+  K8S_IN_CLUSTER: "true"
+  HEARTBEAT_INTERVAL_SECONDS: {{ .Values.intervals.heartbeatSeconds | quote }}
+  SNAPSHOT_INTERVAL_SECONDS: {{ .Values.intervals.snapshotSeconds | quote }}
+  POLL_INTERVAL_SECONDS: {{ .Values.intervals.pollSeconds | quote }}

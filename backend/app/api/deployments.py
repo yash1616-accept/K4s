@@ -1,6 +1,6 @@
 import logging
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Header
 
 from sqlalchemy.orm import Session
 
@@ -25,6 +25,11 @@ from app.services.deployment_service import (
 from app.services.activity_service import (
     log_activity
 )
+from app.services.provider_service import (
+    provide_deployment,
+    provide_deployments,
+    provide_scale_deployment,
+)
 
 
 logger = logging.getLogger(__name__)
@@ -38,14 +43,25 @@ router = APIRouter(
 
 
 @router.get("")
-def get_all_deployments():
-
+def get_all_deployments(
+    cluster_id: int | None = None,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    if cluster_id is not None:
+        return provide_deployments(db, cluster_id, user)
     return list_deployments()
 
 
 @router.get("/{name}")
-def get_deployment_details(name: str):
-
+def get_deployment_details(
+    name: str,
+    cluster_id: int | None = None,
+    db: Session = Depends(get_db),
+    user: User = Depends(get_current_user),
+):
+    if cluster_id is not None:
+        return provide_deployment(db, name, cluster_id, user)
     return get_deployment(name)
 
 
@@ -53,6 +69,8 @@ def get_deployment_details(name: str):
 def scale_application(
     name: str,
     request: ScaleDeploymentRequest,
+    cluster_id: int | None = None,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     db: Session = Depends(get_db),
     user: User = Depends(
         require_roles("admin", "developer")
@@ -61,10 +79,20 @@ def scale_application(
 
     try:
 
-        result = scale_deployment(
-            name=name,
-            replicas=request.replicas
-        )
+        if cluster_id is not None:
+            result = provide_scale_deployment(
+                db=db,
+                name=name,
+                replicas=request.replicas,
+                cluster_id=cluster_id,
+                user=user,
+                idempotency_key=idempotency_key,
+            )
+        else:
+            result = scale_deployment(
+                name=name,
+                replicas=request.replicas
+            )
 
     except Exception:
 

@@ -1,0 +1,8 @@
+image:
+  repository: kubedeploy-agent
+  tag: local
+  pullPolicy: IfNotPresent
+
+# Example in-cluster or local Kind URL to your control plane service
+controlPlaneUrl: "http://kubedeploy-platform-backend.kubedeploy.svc.cluster.local:8000"
+verifyTls: false

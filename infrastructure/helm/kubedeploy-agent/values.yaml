@@ -1,0 +1,35 @@
+nameOverride: ""
+fullnameOverride: ""
+
+replicaCount: 1
+
+image:
+  repository: ghcr.io/your-org/kubedeploy-agent
+  tag: "0.3.0"
+  digest: ""
+  pullPolicy: IfNotPresent
+
+# Organization-configured URL of your KubeDeploy control plane (never hardcode personal URLs)
+controlPlaneUrl: "https://kubedeploy.your-org.internal"
+verifyTls: true
+
+workloadsNamespace: workloads
+
+existingSecret: kubedeploy-agent-secret
+
+intervals:
+  heartbeatSeconds: 20
+  snapshotSeconds: 15
+  pollSeconds: 3
+
+rbac:
+  create: true
+  serviceAccountName: kubedeploy-agent
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 64Mi
+  limits:
+    cpu: 250m
+    memory: 192Mi
