@@ -19,7 +19,7 @@ config:
 frontend:
   replicaCount: 1
   image:
-    repository: ghcr.io/your-org/kubedeploy-frontend
+    repository: ghcr.io/yash1616-accept/kubedeploy-frontend
     tag: "0.3.0"
     digest: ""
     pullPolicy: IfNotPresent
@@ -38,7 +38,7 @@ frontend:
 backend:
   replicaCount: 1
   image:
-    repository: ghcr.io/your-org/kubedeploy-backend
+    repository: ghcr.io/yash1616-accept/kubedeploy-backend
     tag: "0.3.0"
     digest: ""
     pullPolicy: IfNotPresent

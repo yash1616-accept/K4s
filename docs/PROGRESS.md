@@ -23,8 +23,9 @@
 - [x] Create root `manual/` documentation (`README.md`, `SYSTEM_OVERVIEW_AND_FEATURES.md`, `SETUP_AND_DEPLOYMENT_GUIDE.md`, `USER_AND_AGENT_GUIDE.md`)
 
 ## Priority 7 & 8 — Container Registry & GitHub Actions CI/CD
-- [ ] CI workflow (backend, agent, frontend, migrations, manifests, Helm, Trivy, secret scanning)
-- [ ] Release CD workflow (multi-arch GHCR images & OCI Helm charts)
+- [x] CI workflow (`.github/workflows/ci.yml`: backend/agent lint & pytest, PostgreSQL migration check, frontend lint/tsc/vitest/build, Helm & kubeconform validation, Trivy secret/fs/image scanning)
+- [x] Release CD workflow (`.github/workflows/release.yml`: multi-arch GHCR images, SPDX SBOMs, OCI Helm chart push, GitHub Release assets)
+- [x] Prebuilt release Compose (`docker-compose.release.yml`) & updated `ghcr.io/yash1616-accept/` chart image defaults
 
 ## Priority 9 — Application Lifecycle, GitOps & Monitoring
 - [ ] Application create/update/restart/rollback/delete + `workloads` ResourceQuota/LimitRange

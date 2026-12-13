@@ -4,7 +4,7 @@ fullnameOverride: ""
 replicaCount: 1
 
 image:
-  repository: ghcr.io/your-org/kubedeploy-agent
+  repository: ghcr.io/yash1616-accept/kubedeploy-agent
   tag: "0.3.0"
   digest: ""
   pullPolicy: IfNotPresent

@@ -1,0 +1,76 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-kubedeploy}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?POSTGRES_PASSWORD must be set}
+      POSTGRES_DB: ${POSTGRES_DB:-kubedeploy}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-kubedeploy} -d ${POSTGRES_DB:-kubedeploy}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 512M
+
+  migrate:
+    image: ghcr.io/${GHCR_OWNER:-yash1616-accept}/kubedeploy-backend:${KUBEDEPLOY_VERSION:-0.3.0}
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: ${EXTERNAL_DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-kubedeploy}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-kubedeploy}}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set}
+    command: ["alembic", "upgrade", "head"]
+    restart: "no"
+
+  backend:
+    image: ghcr.io/${GHCR_OWNER:-yash1616-accept}/kubedeploy-backend:${KUBEDEPLOY_VERSION:-0.3.0}
+    restart: unless-stopped
+    depends_on:
+      postgres:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      APP_NAME: ${APP_NAME:-KubeDeploy}
+      APP_VERSION: ${KUBEDEPLOY_VERSION:-0.3.0}
+      APP_ENV: ${APP_ENV:-production}
+      K8S_NAMESPACE: ${K8S_NAMESPACE:-workloads}
+      K8S_CONTEXT: ${K8S_CONTEXT:-kind-kubedeploy}
+      K8S_IN_CLUSTER: "false"
+      K8S_KUBECONFIG_PATH: /home/kubedeploy/.kube/config
+      CORS_ORIGINS: ${CORS_ORIGINS:-http://localhost:8080,http://127.0.0.1:8080}
+      DATABASE_URL: ${EXTERNAL_DATABASE_URL:-postgresql+psycopg://${POSTGRES_USER:-kubedeploy}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-kubedeploy}}
+      JWT_SECRET_KEY: ${JWT_SECRET_KEY:?JWT_SECRET_KEY must be set}
+      JWT_ALGORITHM: ${JWT_ALGORITHM:-HS256}
+      ACCESS_TOKEN_EXPIRE_MINUTES: ${ACCESS_TOKEN_EXPIRE_MINUTES:-30}
+      AGENT_OFFLINE_SECONDS: ${AGENT_OFFLINE_SECONDS:-90}
+    volumes:
+      - "${KUBE_DIR:-./.kubedeploy}:/home/kubedeploy/.kube:ro"
+    deploy:
+      resources:
+        limits:
+          memory: 384M
+
+  frontend:
+    image: ghcr.io/${GHCR_OWNER:-yash1616-accept}/kubedeploy-frontend:${KUBEDEPLOY_VERSION:-0.3.0}
+    restart: unless-stopped
+    depends_on:
+      - backend
+    environment:
+      BACKEND_UPSTREAM: backend:8000
+    ports:
+      - "${KUBEDEPLOY_PORT:-8080}:8080"
+    deploy:
+      resources:
+        limits:
+          memory: 128M
+
+volumes:
+  postgres_data:
