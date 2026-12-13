@@ -12,7 +12,11 @@ ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 RUN npm run build
 
 # Stage 2: Non-root Nginx serving static assets + same-origin /api reverse proxy
-FROM nginxinc/nginx-unprivileged:1.27-alpine
+FROM nginxinc/nginx-unprivileged:alpine
+
+USER root
+RUN apk upgrade --no-cache \
+    && rm -rf /var/cache/apk/*
 
 ENV BACKEND_UPSTREAM=kubedeploy-backend:8000
 
