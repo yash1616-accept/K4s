@@ -1,4 +1,7 @@
 from fastapi import APIRouter, Query
+from fastapi import Depends
+
+from app.core.dependencies import require_roles
 
 from app.services.pod_service import (
     list_pods,
@@ -25,7 +28,14 @@ def get_pod_details(name: str):
     return get_pod(name)
 
 
-@router.get("/{name}/logs")
+@router.get(
+    "/{name}/logs",
+    dependencies=[
+        Depends(
+            require_roles("admin", "developer")
+        )
+    ]
+)
 def read_pod_logs(
     name: str,
     tail_lines: int = Query(

@@ -2,6 +2,11 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from kubernetes.client.exceptions import ApiException
 from urllib3.exceptions import HTTPError
+from fastapi import Depends
+
+from app.api import auth, activity
+
+from app.core.dependencies import get_current_user
 
 from app.core.config import settings
 
@@ -59,12 +64,49 @@ app.add_exception_handler(
 
 # Register API routers
 
-app.include_router(health.router, prefix="/api")
-app.include_router(cluster.router, prefix="/api")
-app.include_router(deployments.router, prefix="/api")
-app.include_router(pods.router, prefix="/api")
-app.include_router(events.router, prefix="/api")
-app.include_router(services.router, prefix="/api")
+app.include_router(
+    health.router,
+    prefix="/api"
+)
+
+app.include_router(
+    auth.router,
+    prefix="/api"
+)
+
+app.include_router(
+    activity.router,
+    prefix="/api"
+)
+
+app.include_router(
+    deployments.router,
+    prefix="/api"
+)
+
+app.include_router(
+    cluster.router,
+    prefix="/api",
+    dependencies=[Depends(get_current_user)]
+)
+
+app.include_router(
+    pods.router,
+    prefix="/api",
+    dependencies=[Depends(get_current_user)]
+)
+
+app.include_router(
+    events.router,
+    prefix="/api",
+    dependencies=[Depends(get_current_user)]
+)
+
+app.include_router(
+    services.router,
+    prefix="/api",
+    dependencies=[Depends(get_current_user)]
+)
 
 
 @app.get("/")

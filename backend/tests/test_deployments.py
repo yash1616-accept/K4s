@@ -1,5 +1,13 @@
 from unittest.mock import patch
+import pytest
 
+from types import SimpleNamespace
+
+from unittest.mock import MagicMock
+
+from app.core.dependencies import get_current_user
+
+from app.db.session import get_db
 from fastapi.testclient import TestClient
 from kubernetes.client.exceptions import ApiException
 
@@ -86,3 +94,43 @@ def test_deployment_not_found(mock_get):
     )
 
     assert response.status_code == 404
+@pytest.fixture(autouse=True)
+def override_dependencies():
+
+    fake_user = SimpleNamespace(
+        id=1,
+        username="test-admin",
+        role="admin",
+        is_active=True
+    )
+
+    fake_db = MagicMock()
+
+    app.dependency_overrides[
+        get_current_user
+    ] = lambda: fake_user
+
+    app.dependency_overrides[
+        get_db
+    ] = lambda: fake_db
+
+    yield
+
+    app.dependency_overrides.clear()
+def test_viewer_cannot_scale():
+
+    app.dependency_overrides[
+        get_current_user
+    ] = lambda: SimpleNamespace(
+        id=2,
+        username="viewer",
+        role="viewer",
+        is_active=True
+    )
+
+    response = client.post(
+        "/api/deployments/demo-nginx/scale",
+        json={"replicas": 4}
+    )
+
+    assert response.status_code == 403
