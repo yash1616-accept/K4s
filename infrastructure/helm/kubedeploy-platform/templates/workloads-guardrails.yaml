@@ -14,7 +14,7 @@ spec:
     limits.memory: {{ .Values.workloadsGuardrails.quota.limitsMemory | quote }}
     pods: {{ .Values.workloadsGuardrails.quota.pods | quote }}
     services: {{ .Values.workloadsGuardrails.quota.services | quote }}
-    deployments.apps: {{ .Values.workloadsGuardrails.quota.deployments | quote }}
+    count/deployments.apps: {{ .Values.workloadsGuardrails.quota.deployments | quote }}
 ---
 apiVersion: v1
 kind: LimitRange

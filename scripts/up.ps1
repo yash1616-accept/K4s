@@ -63,7 +63,7 @@ if ([int]$userCount -eq 0) {
     } else {
         Write-Host "[4/5] Creating initial admin '$AdminUsername'..." -ForegroundColor Cyan
     }
-    & "$BackendDir\.venv\Scripts\python.exe" (Join-Path $RootDir "create_admin.py") --username $AdminUsername --email $AdminEmail --password $AdminPassword
+    & "$BackendDir\.venv\Scripts\python.exe" (Join-Path $PSScriptRoot "create_admin.py") --username $AdminUsername --email $AdminEmail --password $AdminPassword
 } else {
     Write-Host "[4/5] Database user check OK ($userCount user(s) found)." -ForegroundColor Cyan
 }

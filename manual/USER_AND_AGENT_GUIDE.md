@@ -81,6 +81,6 @@ Alongside the Python Kubernetes agent (`agent/kubedeploy_agent/`), the `agent/` 
 | File | What it does |
 | :--- | :--- |
 | [agent/README.md](../agent/README.md) | Instructions and naming rules for creating new agent specs |
-| [agent/Agent.md](../agent/Agent.md) | Master engineering spec synced with the repository's current progress and rules |
-| [agent/new-agent-template.md](../agent/new-agent-template.md) | Copy-and-fill starter template for creating any new role- or task-specific agent |
-| [agent/day5-app-lifecycle-agent.md](../agent/day5-app-lifecycle-agent.md) | Pre-written brief for building Day 5 (create/update/restart/rollback/delete deployments + ResourceQuotas) |
+| [agent/templates/Agent.md](../agent/templates/Agent.md) | Master engineering spec synced with the repository's current progress and rules |
+| [agent/templates/new-agent-template.md](../agent/templates/new-agent-template.md) | Copy-and-fill starter template for creating any new role- or task-specific agent |
+| [agent/templates/day5-app-lifecycle-agent.md](../agent/templates/day5-app-lifecycle-agent.md) | Pre-written brief for building Day 5 (create/update/restart/rollback/delete deployments + ResourceQuotas) |
