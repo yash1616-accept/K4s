@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from datetime import datetime, timezone
 import os
 from pathlib import Path
 import re
@@ -287,6 +288,117 @@ def cmd_connect_agent(args: argparse.Namespace) -> None:
     run(docker_cmd)
 
 
+def cmd_backup(args: argparse.Namespace) -> None:
+    ensure_docker_ready()
+    stamp = datetime.now(timezone.utc).strftime("%Y%m%d-%H%M%S")
+    target_dir = Path(args.output) if args.output else (ROOT_DIR / "backups" / f"kubedeploy-{stamp}")
+    target_dir.mkdir(parents=True, exist_ok=True)
+
+    db_file = target_dir / "database.sql"
+    print(f"[1/2] Dumping PostgreSQL database to {db_file}...")
+    res = run(
+        [
+            "docker",
+            "compose",
+            "exec",
+            "-T",
+            "postgres",
+            "pg_dump",
+            "-U",
+            "kubedeploy",
+            "-d",
+            "kubedeploy",
+            "--clean",
+            "--if-exists",
+        ],
+        capture=True,
+        check=True,
+    )
+    db_file.write_text(res.stdout, encoding="utf-8")
+
+    print("[2/2] Backing up configuration files...")
+    if ENV_FILE.exists():
+        shutil.copy2(ENV_FILE, target_dir / ".env")
+    if KUBE_MOUNT_CONFIG.exists():
+        shutil.copy2(KUBE_MOUNT_CONFIG, target_dir / "kubeconfig")
+
+    print(f"\nBackup saved to: {target_dir}")
+    print("Keep this directory secure and never commit it to Git.")
+
+
+def cmd_restore(args: argparse.Namespace) -> None:
+    ensure_docker_ready()
+    backup_dir = Path(args.source)
+    db_file = backup_dir / "database.sql"
+    if not db_file.exists():
+        raise SystemExit(f"Backup SQL file not found: {db_file}")
+
+    if not args.yes:
+        reply = input(
+            f"Restore PostgreSQL database from '{db_file}'? This overwrites current DB tables [y/N]: "
+        )
+        if reply.strip().lower() not in ("y", "yes"):
+            print("Restore cancelled.")
+            return
+
+    print(f"[1/2] Restoring PostgreSQL database from {db_file}...")
+    sql_data = db_file.read_text(encoding="utf-8")
+    proc = subprocess.run(
+        [
+            "docker",
+            "compose",
+            "exec",
+            "-T",
+            "postgres",
+            "psql",
+            "-U",
+            "kubedeploy",
+            "-d",
+            "kubedeploy",
+        ],
+        cwd=str(ROOT_DIR),
+        input=sql_data,
+        text=True,
+        check=False,
+    )
+    if proc.returncode != 0:
+        raise SystemExit(f"Database restore failed with exit code {proc.returncode}")
+
+    print("[2/2] Running alembic upgrade head to ensure schema compatibility...")
+    run(["docker", "compose", "run", "--rm", "migrate"])
+    run(["docker", "compose", "restart", "backend"])
+    print("Restore completed cleanly.")
+
+
+def cmd_upgrade(args: argparse.Namespace) -> None:
+    ensure_docker_ready()
+    print("[1/3] Updating KubeDeploy services without removing persistent volumes...")
+    if args.pull:
+        run(["docker", "compose", "pull"])
+    else:
+        run(["docker", "compose", "build", "backend", "frontend"])
+    print("[2/3] Applying database migrations...")
+    run(["docker", "compose", "run", "--rm", "migrate"])
+    print("[3/3] Restarting platform containers...")
+    run(["docker", "compose", "up", "-d", "--no-build"])
+    connect_backend_to_kind()
+    print("Upgrade complete. Verify with: python kubedeploy.py status")
+
+
+def cmd_uninstall(args: argparse.Namespace) -> None:
+    ensure_docker_ready()
+    if not args.yes:
+        reply = input(
+            "Remove KubeDeploy Compose containers (preserves postgres_data volume and workloads)? [y/N]: "
+        )
+        if reply.strip().lower() not in ("y", "yes"):
+            print("Uninstall cancelled.")
+            return
+    print("Removing KubeDeploy containers while preserving persistent volumes...")
+    run(["docker", "compose", "down"])
+    print("Uninstalled containers cleanly. Database volume 'postgres_data' and managed cluster workloads were preserved.")
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(
         description="KubeDeploy cross-platform management CLI (Windows / macOS / Linux)"
@@ -319,6 +431,25 @@ def main() -> None:
     p_agent.add_argument("--namespace", default="workloads")
     p_agent.add_argument("--insecure-tls", action="store_true")
     p_agent.set_defaults(func=cmd_connect_agent)
+
+    p_backup = sub.add_parser("backup", help="Back up PostgreSQL database and local config")
+    p_backup.add_argument("--output", default="", help="Destination directory for backup")
+    p_backup.set_defaults(func=cmd_backup)
+
+    p_restore = sub.add_parser("restore", help="Restore PostgreSQL database from backup directory")
+    p_restore.add_argument("--from", dest="source", required=True, help="Backup directory path")
+    p_restore.add_argument("--yes", action="store_true", help="Skip confirmation prompt")
+    p_restore.set_defaults(func=cmd_restore)
+
+    p_upgrade = sub.add_parser("upgrade", help="Upgrade KubeDeploy containers and run migrations safely")
+    p_upgrade.add_argument("--pull", action="store_true", help="Pull images instead of local build")
+    p_upgrade.set_defaults(func=cmd_upgrade)
+
+    p_uninstall = sub.add_parser(
+        "uninstall", help="Remove KubeDeploy containers while preserving DB volume and workloads"
+    )
+    p_uninstall.add_argument("--yes", action="store_true", help="Skip confirmation prompt")
+    p_uninstall.set_defaults(func=cmd_uninstall)
 
     args = parser.parse_args()
     args.func(args)

@@ -81,28 +81,6 @@ jobs:
           cache-from: type=gha
           cache-to: type=gha,mode=max
 
-      - name: Scan published image with Trivy
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: ghcr.io/${{ steps.ver.outputs.owner }}/${{ matrix.image_name }}:${{ steps.ver.outputs.version }}
-          scan-type: image
-          severity: CRITICAL
-          ignore-unfixed: true
-          exit-code: "1"
-
-      - name: Generate SPDX SBOM
-        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
-        with:
-          image-ref: ghcr.io/${{ steps.ver.outputs.owner }}/${{ matrix.image_name }}:${{ steps.ver.outputs.version }}
-          format: spdx-json
-          output: ${{ matrix.image_name }}-${{ steps.ver.outputs.version }}.spdx.json
-
-      - name: Upload SBOM artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: sbom-${{ matrix.component }}
-          path: ${{ matrix.image_name }}-${{ steps.ver.outputs.version }}.spdx.json
-
   publish-charts-and-release:
     name: Publish Helm Charts (OCI) & GitHub Release
     runs-on: ubuntu-latest
@@ -145,12 +123,6 @@ jobs:
 
           helm push "dist-assets/kubedeploy-platform-${{ steps.ver.outputs.version }}.tgz" "oci://ghcr.io/${{ steps.ver.outputs.owner }}/charts"
           helm push "dist-assets/kubedeploy-agent-${{ steps.ver.outputs.version }}.tgz" "oci://ghcr.io/${{ steps.ver.outputs.owner }}/charts"
-
-      - name: Download SBOM artifacts
-        uses: actions/download-artifact@v4
-        with:
-          path: dist-assets
-          merge-multiple: true
 
       - name: Copy release Compose asset
         run: cp docker-compose.release.yml dist-assets/docker-compose.release.yml

@@ -37,6 +37,28 @@ class Settings(BaseSettings):
     operation_lease_seconds: int = 60
     operation_default_ttl_seconds: int = 300
 
+    # Priority 9: Application guardrails, GitOps & Monitoring (all optional)
+    allowed_image_registries: str = ""
+    argocd_enabled: bool = False
+    argocd_namespace: str = "argocd"
+    prometheus_url: str | None = None
+    grafana_url: str | None = None
+    monitoring_history_limit: int = 60
+
+    # Priority 10: Security hardening & rate limiting
+    auth_rate_limit_max_attempts: int = 10
+    auth_rate_limit_window_seconds: int = 60
+    agent_enroll_rate_limit_max_attempts: int = 10
+    agent_enroll_rate_limit_window_seconds: int = 60
+
+    @property
+    def allowed_image_registry_list(self) -> list[str]:
+        return [
+            item.strip()
+            for item in self.allowed_image_registries.split(",")
+            if item.strip()
+        ]
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [

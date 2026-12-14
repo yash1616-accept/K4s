@@ -11,3 +11,5 @@ keywords:
   - fastapi
   - react
 home: https://github.com/yash1616-accept/K4s
+annotations:
+  artifacthub.io/license: Apache-2.0

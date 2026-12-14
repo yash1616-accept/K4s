@@ -15,6 +15,8 @@ import { PodsPage } from "@/pages/PodsPage";
 import { PodDetailPage } from "@/pages/PodDetailPage";
 import { ServicesPage } from "@/pages/ServicesPage";
 import { EventsPage } from "@/pages/EventsPage";
+import { GitOpsPage } from "@/pages/GitOpsPage";
+import { MonitoringPage } from "@/pages/MonitoringPage";
 import { OperationsPage } from "@/pages/OperationsPage";
 import { ActivityPage } from "@/pages/ActivityPage";
 import { UsersPage } from "@/pages/UsersPage";
@@ -44,6 +46,8 @@ export function AppRoutes() {
           <Route path="/pods/:name" element={<PodDetailPage />} />
           <Route path="/services" element={<ServicesPage />} />
           <Route path="/events" element={<EventsPage />} />
+          <Route path="/monitoring" element={<MonitoringPage />} />
+          <Route path="/gitops" element={<GitOpsPage />} />
           <Route path="/operations" element={<OperationsPage />} />
           <Route path="/settings" element={<SettingsPage />} />
 

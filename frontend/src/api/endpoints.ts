@@ -7,10 +7,15 @@ import type {
   ClustersResponse,
   CredentialRotateResponse,
   Deployment,
+  DeploymentDiagnosticsResponse,
+  DeploymentRevisionsResponse,
   DeploymentsResponse,
   EnrollmentTokenResponse,
   EventsResponse,
+  GitOpsApplicationsResponse,
   HealthResponse,
+  LifecycleActionResponse,
+  MonitoringSummaryResponse,
   NodesResponse,
   OperationJob,
   OperationsResponse,
@@ -240,6 +245,164 @@ export async function fetchOperations(
 export async function fetchOperation(jobId: string): Promise<OperationJob> {
   const { data } = await apiClient.get<OperationJob>(
     `/api/operations/${encodeURIComponent(jobId)}`
+  );
+  return data;
+}
+
+export async function createApplicationRequest(
+  payload: {
+    name: string;
+    image: string;
+    replicas: number;
+    port: number;
+    cpu_request: string;
+    memory_request: string;
+    cpu_limit: string;
+    memory_limit: string;
+    env: Array<{ name: string; value: string }>;
+    create_service: boolean;
+    run_as_non_root: boolean;
+  },
+  clusterId?: number | null
+): Promise<LifecycleActionResponse> {
+  const { data } = await apiClient.post<LifecycleActionResponse>(
+    "/api/deployments",
+    payload,
+    { params: clusterParams(clusterId) }
+  );
+  return data;
+}
+
+export async function updateApplicationRequest(
+  name: string,
+  payload: {
+    image?: string;
+    replicas?: number;
+    port?: number;
+    cpu_request?: string;
+    memory_request?: string;
+    cpu_limit?: string;
+    memory_limit?: string;
+    env?: Array<{ name: string; value: string }>;
+    run_as_non_root?: boolean;
+  },
+  clusterId?: number | null
+): Promise<LifecycleActionResponse> {
+  const { data } = await apiClient.patch<LifecycleActionResponse>(
+    `/api/deployments/${encodeURIComponent(name)}`,
+    payload,
+    { params: clusterParams(clusterId) }
+  );
+  return data;
+}
+
+export async function restartApplicationRequest(
+  name: string,
+  clusterId?: number | null
+): Promise<LifecycleActionResponse> {
+  const { data } = await apiClient.post<LifecycleActionResponse>(
+    `/api/deployments/${encodeURIComponent(name)}/restart`,
+    {},
+    { params: clusterParams(clusterId) }
+  );
+  return data;
+}
+
+export async function rollbackApplicationRequest(
+  name: string,
+  revision?: number | null,
+  clusterId?: number | null
+): Promise<LifecycleActionResponse> {
+  const { data } = await apiClient.post<LifecycleActionResponse>(
+    `/api/deployments/${encodeURIComponent(name)}/rollback`,
+    revision != null ? { revision } : {},
+    { params: clusterParams(clusterId) }
+  );
+  return data;
+}
+
+export async function deleteApplicationRequest(
+  name: string,
+  clusterId?: number | null,
+  deleteService = true
+): Promise<LifecycleActionResponse> {
+  const { data } = await apiClient.delete<LifecycleActionResponse>(
+    `/api/deployments/${encodeURIComponent(name)}`,
+    {
+      params: {
+        confirm: true,
+        delete_service: deleteService,
+        ...(clusterId != null ? { cluster_id: clusterId } : {}),
+      },
+    }
+  );
+  return data;
+}
+
+export async function fetchDeploymentRevisions(
+  name: string,
+  clusterId?: number | null
+): Promise<DeploymentRevisionsResponse> {
+  const { data } = await apiClient.get<DeploymentRevisionsResponse>(
+    `/api/deployments/${encodeURIComponent(name)}/revisions`,
+    { params: clusterParams(clusterId) }
+  );
+  return data;
+}
+
+export async function fetchDeploymentDiagnostics(
+  name: string,
+  clusterId?: number | null
+): Promise<DeploymentDiagnosticsResponse> {
+  const { data } = await apiClient.get<DeploymentDiagnosticsResponse>(
+    `/api/deployments/${encodeURIComponent(name)}/diagnostics`,
+    { params: clusterParams(clusterId) }
+  );
+  return data;
+}
+
+export async function fetchMonitoringSummary(
+  clusterId?: number | null
+): Promise<MonitoringSummaryResponse> {
+  const { data } = await apiClient.get<MonitoringSummaryResponse>(
+    "/api/monitoring/summary",
+    { params: clusterParams(clusterId) }
+  );
+  return data;
+}
+
+export async function fetchGitOpsApplications(
+  clusterId?: number | null
+): Promise<GitOpsApplicationsResponse> {
+  const { data } = await apiClient.get<GitOpsApplicationsResponse>(
+    "/api/gitops/applications",
+    { params: clusterParams(clusterId) }
+  );
+  return data;
+}
+
+export async function syncGitOpsApplicationRequest(
+  name: string,
+  revision?: string,
+  clusterId?: number | null
+): Promise<{ message: string; application: string; job_id?: string }> {
+  const { data } = await apiClient.post(
+    `/api/gitops/applications/${encodeURIComponent(name)}/sync`,
+    revision ? { revision } : {},
+    { params: clusterParams(clusterId) }
+  );
+  return data;
+}
+
+export async function rollbackGitOpsApplicationRequest(
+  name: string,
+  revision: string,
+  clusterId?: number | null
+): Promise<{ message: string; application: string; job_id?: string }> {
+  const { data } = await apiClient.post(
+    `/api/gitops/applications/${encodeURIComponent(name)}/rollback`,
+    { revision },
+    { params: clusterParams(clusterId) }
   );
   return data;
 }

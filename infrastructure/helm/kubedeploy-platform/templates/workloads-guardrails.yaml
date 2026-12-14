@@ -1,0 +1,41 @@
+{{- if .Values.workloadsGuardrails.enabled }}
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: workloads-quota
+  namespace: {{ .Values.workloadsNamespace }}
+  labels:
+    {{- include "kubedeploy-platform.labels" . | nindent 4 }}
+spec:
+  hard:
+    requests.cpu: {{ .Values.workloadsGuardrails.quota.requestsCpu | quote }}
+    requests.memory: {{ .Values.workloadsGuardrails.quota.requestsMemory | quote }}
+    limits.cpu: {{ .Values.workloadsGuardrails.quota.limitsCpu | quote }}
+    limits.memory: {{ .Values.workloadsGuardrails.quota.limitsMemory | quote }}
+    pods: {{ .Values.workloadsGuardrails.quota.pods | quote }}
+    services: {{ .Values.workloadsGuardrails.quota.services | quote }}
+    deployments.apps: {{ .Values.workloadsGuardrails.quota.deployments | quote }}
+---
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: workloads-limit-range
+  namespace: {{ .Values.workloadsNamespace }}
+  labels:
+    {{- include "kubedeploy-platform.labels" . | nindent 4 }}
+spec:
+  limits:
+    - type: Container
+      defaultRequest:
+        cpu: {{ .Values.workloadsGuardrails.limitRange.defaultRequestCpu | quote }}
+        memory: {{ .Values.workloadsGuardrails.limitRange.defaultRequestMemory | quote }}
+      default:
+        cpu: {{ .Values.workloadsGuardrails.limitRange.defaultLimitCpu | quote }}
+        memory: {{ .Values.workloadsGuardrails.limitRange.defaultLimitMemory | quote }}
+      min:
+        cpu: {{ .Values.workloadsGuardrails.limitRange.minCpu | quote }}
+        memory: {{ .Values.workloadsGuardrails.limitRange.minMemory | quote }}
+      max:
+        cpu: {{ .Values.workloadsGuardrails.limitRange.maxCpu | quote }}
+        memory: {{ .Values.workloadsGuardrails.limitRange.maxMemory | quote }}
+{{- end }}

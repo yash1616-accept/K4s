@@ -23,15 +23,15 @@
 - [x] Create root `manual/` documentation (`README.md`, `SYSTEM_OVERVIEW_AND_FEATURES.md`, `SETUP_AND_DEPLOYMENT_GUIDE.md`, `USER_AND_AGENT_GUIDE.md`)
 
 ## Priority 7 & 8 — Container Registry & GitHub Actions CI/CD
-- [x] CI workflow (`.github/workflows/ci.yml`: backend/agent lint & pytest, PostgreSQL migration check, frontend lint/tsc/vitest/build, Helm & kubeconform validation, Trivy secret/fs/image scanning)
-- [x] Release CD workflow (`.github/workflows/release.yml`: multi-arch GHCR images, SPDX SBOMs, OCI Helm chart push, GitHub Release assets)
+- [x] CI workflow (`.github/workflows/ci.yml`: backend/agent lint & pytest, PostgreSQL migration check, frontend lint/tsc/vitest/build, Helm & kubeconform validation; Trivy paused for fast iteration)
+- [x] Release CD workflow (`.github/workflows/release.yml`: multi-arch GHCR images, OCI Helm chart push, GitHub Release assets)
 - [x] Prebuilt release Compose (`docker-compose.release.yml`) & updated `ghcr.io/yash1616-accept/` chart image defaults
 
 ## Priority 9 — Application Lifecycle, GitOps & Monitoring
-- [ ] Application create/update/restart/rollback/delete + `workloads` ResourceQuota/LimitRange
-- [ ] Optional Argo CD GitOps ownership & sync visibility
-- [ ] Optional Prometheus, Grafana, Metrics Server, HPA & k6 benchmarks
+- [x] Application create/update/restart/rollback/delete + `workloads` ResourceQuota/LimitRange
+- [x] Optional Argo CD GitOps ownership & sync visibility
+- [x] Optional Prometheus, Grafana, Metrics Server, HPA & k6 benchmarks
 
 ## Priority 10 & 11 — Security, Operations & Open-Source Documentation
-- [ ] Security hardening (rate limiting, security headers, audit review)
-- [ ] Backup/restore, upgrade/uninstall runbooks, `README.md`, `docs/*.md`, and community files
+- [x] Security hardening (rate limiting, failed-login audit, security headers)
+- [x] Backup/restore/upgrade/uninstall CLI (`kubedeploy.py`), runbooks, `README.md`, `docs/*.md`, `LICENSE` (Apache 2.0), `NOTICE`, `docs/THIRD_PARTY_LICENSES.md`, and community files

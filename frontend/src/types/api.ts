@@ -54,6 +54,20 @@ export interface DeploymentReplicas {
   updated: number;
 }
 
+export interface DeploymentGitOpsInfo {
+  managed: boolean;
+  provider?: string | null;
+  application?: string | null;
+}
+
+export interface DeploymentHpaInfo {
+  name: string;
+  min_replicas: number;
+  max_replicas: number;
+  current_replicas?: number | null;
+  desired_replicas?: number | null;
+}
+
 export interface Deployment {
   name: string;
   namespace: string;
@@ -61,6 +75,17 @@ export interface Deployment {
   replicas: DeploymentReplicas;
   images: string[];
   labels: Record<string, string>;
+  revision?: number | null;
+  strategy?: string;
+  ports?: number[];
+  resources?: {
+    requests?: Record<string, string>;
+    limits?: Record<string, string>;
+  };
+  env?: Array<{ name: string; value: string }>;
+  run_as_non_root?: boolean;
+  gitops?: DeploymentGitOpsInfo;
+  hpa?: DeploymentHpaInfo | null;
   created_at?: string | null;
 }
 
@@ -257,4 +282,158 @@ export interface OperationJob {
 export interface OperationsResponse {
   total: number;
   operations: OperationJob[];
+}
+
+export interface DeploymentRevision {
+  revision: number;
+  replicaset: string;
+  images: string[];
+  replicas: number;
+  ready_replicas: number;
+  current: boolean;
+  change_cause?: string | null;
+  created_at?: string | null;
+}
+
+export interface DeploymentRevisionsResponse {
+  deployment: string;
+  namespace: string;
+  current_revision?: number | null;
+  revisions: DeploymentRevision[];
+}
+
+export interface DiagnosticFinding {
+  severity: "ok" | "warning" | "error" | string;
+  title: string;
+  detail: string;
+}
+
+export interface DeploymentDiagnosticsResponse {
+  deployment: string;
+  status: string;
+  pod_count: number;
+  ready_pods: number;
+  warning_events: number;
+  gitops?: DeploymentGitOpsInfo | null;
+  hpa?: DeploymentHpaInfo | null;
+  findings: DiagnosticFinding[];
+}
+
+export interface LifecycleActionResponse {
+  message: string;
+  deployment: string;
+  namespace: string;
+  job_id?: string;
+  job_status?: string;
+  audit_logged?: boolean;
+  service_created?: boolean;
+  service_deleted?: boolean;
+  target_revision?: number | null;
+}
+
+export interface MonitoringSamplePoint {
+  cpu_utilization_pct?: number | null;
+  memory_utilization_pct?: number | null;
+  nodes_ready: number;
+  pods_running: number;
+  restarts_total: number;
+  api_error_rate_pct: number;
+  api_avg_latency_ms: number;
+  collected_at: string;
+}
+
+export interface MonitoringSummaryResponse {
+  cluster_id?: number | null;
+  stale?: boolean;
+  collected_at?: string | null;
+  metrics_server_available: boolean;
+  cpu_utilization_pct?: number | null;
+  memory_utilization_pct?: number | null;
+  node_metrics: Array<{
+    name: string;
+    cpu_millicores: number;
+    memory_mib: number;
+    cpu_pct?: number | null;
+    memory_pct?: number | null;
+  }>;
+  pod_metrics: Array<{
+    name: string;
+    cpu_millicores: number;
+    memory_mib: number;
+  }>;
+  health: {
+    nodes_ready: number;
+    nodes_total: number;
+    pods_running: number;
+    pods_total: number;
+    deployments_healthy: number;
+    deployments_total: number;
+    replicas_desired: number;
+    replicas_ready: number;
+    restarts_total: number;
+  };
+  hpas: Array<{
+    name: string;
+    target_kind: string;
+    target_name: string;
+    min_replicas: number;
+    max_replicas: number;
+    current_replicas?: number | null;
+    desired_replicas?: number | null;
+    target_cpu_pct?: number | null;
+    current_cpu_pct?: number | null;
+  }>;
+  quota?: {
+    name: string;
+    hard: Record<string, string>;
+    used: Record<string, string>;
+  } | null;
+  api_metrics: {
+    total_requests: number;
+    error_requests: number;
+    error_rate_pct: number;
+    avg_latency_ms: number;
+  };
+  prometheus: {
+    configured: boolean;
+    reachable: boolean;
+    targets_up?: number | null;
+  };
+  grafana_url?: string | null;
+  history: MonitoringSamplePoint[];
+}
+
+export interface GitOpsApplication {
+  name: string;
+  namespace: string;
+  project: string;
+  repo_url: string;
+  target_revision: string;
+  path: string;
+  dest_namespace: string;
+  sync_status: "Synced" | "OutOfSync" | "Unknown" | string;
+  health_status: string;
+  revision?: string | null;
+  reconciled_at?: string | null;
+  drift_count: number;
+  drift_resources: Array<{
+    kind?: string;
+    name?: string;
+    namespace?: string;
+    status?: string;
+  }>;
+  history: Array<{
+    id?: number;
+    revision?: string;
+    deployed_at?: string;
+  }>;
+}
+
+export interface GitOpsApplicationsResponse {
+  enabled: boolean;
+  installed: boolean;
+  namespace: string;
+  total: number;
+  applications: GitOpsApplication[];
+  stale?: boolean;
 }

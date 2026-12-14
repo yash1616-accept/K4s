@@ -4,6 +4,7 @@ from app.models.cluster import (
     Cluster,
     ClusterEnrollmentToken,
     ClusterSnapshot,
+    MonitoringSample,
     OperationJob,
 )
 from app.models.user import User
@@ -14,6 +15,7 @@ __all__ = [
     "Cluster",
     "ClusterEnrollmentToken",
     "ClusterSnapshot",
+    "MonitoringSample",
     "OperationJob",
     "User",
 ]

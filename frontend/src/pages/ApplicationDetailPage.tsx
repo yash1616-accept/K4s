@@ -1,19 +1,52 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link, useParams } from "react-router-dom";
-import { ArrowLeft, Box, CalendarClock, Layers, SlidersHorizontal } from "lucide-react";
+import { Link, useNavigate, useParams } from "react-router-dom";
 import {
+  ArrowLeft,
+  Box,
+  CalendarClock,
+  Edit3,
+  History,
+  Layers,
+  RefreshCw,
+  RotateCcw,
+  ShieldAlert,
+  SlidersHorizontal,
+  Stethoscope,
+  Trash2,
+} from "lucide-react";
+import {
+  deleteApplicationRequest,
   fetchDeployment,
+  fetchDeploymentDiagnostics,
+  fetchDeploymentRevisions,
   fetchEvents,
   fetchPods,
+  restartApplicationRequest,
+  rollbackApplicationRequest,
   scaleDeploymentRequest,
+  updateApplicationRequest,
 } from "@/api/endpoints";
 import { useAuth } from "@/context/AuthContext";
 import { useCluster } from "@/context/ClusterContext";
 import { extractApiError, formatDateTime, formatRelativeTime } from "@/lib/utils";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -26,14 +59,25 @@ import {
 
 export function ApplicationDetailPage() {
   const { name = "" } = useParams();
+  const navigate = useNavigate();
   const { hasRole } = useAuth();
   const { selectedClusterId } = useCluster();
-  const canScale = hasRole("admin", "developer");
+  const canOperate = hasRole("admin", "developer");
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
   const [replicasInput, setReplicasInput] = React.useState<number>(1);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
+  const [restartOpen, setRestartOpen] = React.useState(false);
+  const [deleteOpen, setDeleteOpen] = React.useState(false);
+  const [deleteConfirmText, setDeleteConfirmText] = React.useState("");
+  const [editOpen, setEditOpen] = React.useState(false);
+  const [editImage, setEditImage] = React.useState("");
+  const [editPort, setEditPort] = React.useState(8080);
+  const [editCpuReq, setEditCpuReq] = React.useState("50m");
+  const [editMemReq, setEditMemReq] = React.useState("64Mi");
+  const [editCpuLim, setEditCpuLim] = React.useState("250m");
+  const [editMemLim, setEditMemLim] = React.useState("256Mi");
 
   const deploymentQuery = useQuery({
     queryKey: ["deployment", name, selectedClusterId],
@@ -42,9 +86,30 @@ export function ApplicationDetailPage() {
     refetchInterval: 8000,
   });
 
+  const revisionsQuery = useQuery({
+    queryKey: ["deployment-revisions", name, selectedClusterId],
+    queryFn: () => fetchDeploymentRevisions(name, selectedClusterId),
+    enabled: Boolean(name),
+    refetchInterval: 15000,
+  });
+
+  const diagnosticsQuery = useQuery({
+    queryKey: ["deployment-diagnostics", name, selectedClusterId],
+    queryFn: () => fetchDeploymentDiagnostics(name, selectedClusterId),
+    enabled: Boolean(name),
+    refetchInterval: 10000,
+  });
+
   React.useEffect(() => {
     if (deploymentQuery.data) {
-      setReplicasInput(deploymentQuery.data.replicas.desired);
+      const d = deploymentQuery.data;
+      setReplicasInput(d.replicas.desired);
+      setEditImage(d.images[0] ?? "");
+      setEditPort(d.ports?.[0] ?? 8080);
+      setEditCpuReq(d.resources?.requests?.cpu ?? "50m");
+      setEditMemReq(d.resources?.requests?.memory ?? "64Mi");
+      setEditCpuLim(d.resources?.limits?.cpu ?? "250m");
+      setEditMemLim(d.resources?.limits?.memory ?? "256Mi");
     }
   }, [deploymentQuery.data]);
 
@@ -60,28 +125,125 @@ export function ApplicationDetailPage() {
     refetchInterval: 10000,
   });
 
+  const invalidateAll = () => {
+    queryClient.invalidateQueries({ queryKey: ["deployment", name] });
+    queryClient.invalidateQueries({ queryKey: ["deployment-revisions", name] });
+    queryClient.invalidateQueries({ queryKey: ["deployment-diagnostics", name] });
+    queryClient.invalidateQueries({ queryKey: ["deployments"] });
+    queryClient.invalidateQueries({ queryKey: ["pods"] });
+    queryClient.invalidateQueries({ queryKey: ["activity"] });
+    queryClient.invalidateQueries({ queryKey: ["operations"] });
+  };
+
   const scaleMutation = useMutation({
     mutationFn: (replicas: number) =>
       scaleDeploymentRequest(name, replicas, selectedClusterId),
     onSuccess: (res) => {
       toast({
         title: res.job_id ? "Scaling queued for agent" : "Scaling accepted",
-        description: res.job_id
-          ? `Job ${res.job_id.slice(0, 8)} queued for ${res.deployment}.`
-          : `${res.deployment} scaled to ${res.desired_replicas} replica(s).`,
+        description: res.message,
         variant: "success",
       });
       setConfirmOpen(false);
-      queryClient.invalidateQueries({ queryKey: ["deployment", name] });
-      queryClient.invalidateQueries({ queryKey: ["deployments"] });
-      queryClient.invalidateQueries({ queryKey: ["pods"] });
-      queryClient.invalidateQueries({ queryKey: ["activity"] });
-      queryClient.invalidateQueries({ queryKey: ["operations"] });
+      invalidateAll();
     },
     onError: (err) => {
       toast({
         title: "Scaling failed",
         description: extractApiError(err, "Unable to scale deployment"),
+        variant: "error",
+      });
+    },
+  });
+
+  const updateMutation = useMutation({
+    mutationFn: () =>
+      updateApplicationRequest(
+        name,
+        {
+          image: editImage.trim() || undefined,
+          port: editPort,
+          cpu_request: editCpuReq.trim(),
+          memory_request: editMemReq.trim(),
+          cpu_limit: editCpuLim.trim(),
+          memory_limit: editMemLim.trim(),
+        },
+        selectedClusterId
+      ),
+    onSuccess: (res) => {
+      toast({
+        title: res.job_id ? "Update queued for agent" : "Application updated",
+        description: res.message,
+        variant: "success",
+      });
+      setEditOpen(false);
+      invalidateAll();
+    },
+    onError: (err) => {
+      toast({
+        title: "Update failed",
+        description: extractApiError(err, "Unable to update deployment"),
+        variant: "error",
+      });
+    },
+  });
+
+  const restartMutation = useMutation({
+    mutationFn: () => restartApplicationRequest(name, selectedClusterId),
+    onSuccess: (res) => {
+      toast({
+        title: res.job_id ? "Restart queued for agent" : "Rolling restart triggered",
+        description: res.message,
+        variant: "success",
+      });
+      setRestartOpen(false);
+      invalidateAll();
+    },
+    onError: (err) => {
+      toast({
+        title: "Restart failed",
+        description: extractApiError(err, "Unable to restart deployment"),
+        variant: "error",
+      });
+    },
+  });
+
+  const rollbackMutation = useMutation({
+    mutationFn: (revision?: number) =>
+      rollbackApplicationRequest(name, revision, selectedClusterId),
+    onSuccess: (res) => {
+      toast({
+        title: res.job_id ? "Rollback queued for agent" : "Rollback initiated",
+        description: res.message,
+        variant: "success",
+      });
+      invalidateAll();
+    },
+    onError: (err) => {
+      toast({
+        title: "Rollback failed",
+        description: extractApiError(err, "Unable to roll back deployment"),
+        variant: "error",
+      });
+    },
+  });
+
+  const deleteMutation = useMutation({
+    mutationFn: () => deleteApplicationRequest(name, selectedClusterId, true),
+    onSuccess: (res) => {
+      toast({
+        title: res.job_id ? "Deletion queued for agent" : "Application deleted",
+        description: res.message,
+        variant: "success",
+      });
+      setDeleteOpen(false);
+      invalidateAll();
+      navigate("/applications");
+    },
+    onError: (err) => {
+      toast({
+        title: "Delete failed",
+        description: extractApiError(err, "Unable to delete application"),
         variant: "error",
       });
     },
@@ -98,6 +260,8 @@ export function ApplicationDetailPage() {
   }
 
   const dep = deploymentQuery.data;
+  const isGitOpsManaged = Boolean(dep.gitops?.managed);
+  const isHpaManaged = Boolean(dep.hpa);
   const relatedPods = (podsQuery.data?.pods ?? []).filter((pod) =>
     pod.name.startsWith(`${dep.name}-`)
   );
@@ -106,6 +270,8 @@ export function ApplicationDetailPage() {
       evt.resource.name === dep.name ||
       evt.resource.name.startsWith(`${dep.name}-`)
   );
+  const revisions = revisionsQuery.data?.revisions ?? [];
+  const findings = diagnosticsQuery.data?.findings ?? [];
 
   return (
     <div className="space-y-6">
@@ -118,16 +284,91 @@ export function ApplicationDetailPage() {
             <ArrowLeft className="h-3.5 w-3.5" />
             Back to Applications
           </Link>
-          <div className="flex items-center gap-3">
+          <div className="flex flex-wrap items-center gap-3">
             <h2 className="font-mono text-xl font-semibold">{dep.name}</h2>
             <StatusBadge status={dep.status} />
+            {dep.revision != null && (
+              <Badge variant="outline" className="font-mono text-xs">
+                Rev {dep.revision}
+              </Badge>
+            )}
           </div>
           <p className="text-xs text-muted-foreground">
             Namespace <span className="font-mono">{dep.namespace}</span> · Created{" "}
             {formatDateTime(dep.created_at)}
           </p>
         </div>
+
+        {canOperate && (
+          <div className="flex flex-wrap items-center gap-2">
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={isGitOpsManaged}
+              onClick={() => setEditOpen(true)}
+            >
+              <Edit3 className="h-3.5 w-3.5" />
+              Update
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={isGitOpsManaged}
+              onClick={() => setRestartOpen(true)}
+            >
+              <RefreshCw className="h-3.5 w-3.5" />
+              Restart
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              disabled={isGitOpsManaged || revisions.length < 2 || rollbackMutation.isPending}
+              onClick={() => rollbackMutation.mutate(undefined)}
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              Rollback
+            </Button>
+            <Button
+              size="sm"
+              variant="destructive"
+              disabled={isGitOpsManaged}
+              onClick={() => {
+                setDeleteConfirmText("");
+                setDeleteOpen(true);
+              }}
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+              Delete
+            </Button>
+          </div>
+        )}
       </div>
+
+      {(isGitOpsManaged || isHpaManaged) && (
+        <div className="flex items-start gap-2.5 rounded-lg border border-amber-500/40 bg-amber-500/10 px-4 py-3 text-xs">
+          <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+          <div className="space-y-0.5">
+            {isGitOpsManaged && (
+              <p>
+                <strong>Managed by Argo CD ({dep.gitops?.application ?? dep.name}):</strong>{" "}
+                Direct Kubernetes edits, restarts, scaling, and deletion are disabled so Git
+                remains the source of truth. Use the{" "}
+                <Link to="/gitops" className="underline">
+                  GitOps page
+                </Link>{" "}
+                to sync or roll back.
+              </p>
+            )}
+            {isHpaManaged && dep.hpa && (
+              <p>
+                <strong>Autoscaled by HPA ({dep.hpa.name}):</strong> Replicas are managed
+                between {dep.hpa.min_replicas} and {dep.hpa.max_replicas}. Manual scaling is
+                locked.
+              </p>
+            )}
+          </div>
+        </div>
+      )}
 
       <div className="grid gap-6 lg:grid-cols-3">
         {/* Deployment Metadata */}
@@ -179,6 +420,25 @@ export function ApplicationDetailPage() {
               </div>
             </div>
 
+            {dep.resources && (
+              <div className="grid gap-3 sm:grid-cols-2 text-xs">
+                <div className="rounded-md border p-2.5">
+                  <p className="text-muted-foreground">Requests</p>
+                  <p className="mt-0.5 font-mono">
+                    CPU {dep.resources.requests?.cpu ?? "—"} · Memory{" "}
+                    {dep.resources.requests?.memory ?? "—"}
+                  </p>
+                </div>
+                <div className="rounded-md border p-2.5">
+                  <p className="text-muted-foreground">Limits</p>
+                  <p className="mt-0.5 font-mono">
+                    CPU {dep.resources.limits?.cpu ?? "—"} · Memory{" "}
+                    {dep.resources.limits?.memory ?? "—"}
+                  </p>
+                </div>
+              </div>
+            )}
+
             {Object.keys(dep.labels).length > 0 && (
               <div>
                 <p className="mb-1.5 text-xs font-medium text-muted-foreground">
@@ -204,7 +464,9 @@ export function ApplicationDetailPage() {
               Scaling Controls
             </CardTitle>
             <CardDescription>
-              {canScale
+              {isGitOpsManaged || isHpaManaged
+                ? "Locked by external controller."
+                : canOperate
                 ? "Scale desired replicas between 0 and 10."
                 : "Viewer role has read-only access."}
             </CardDescription>
@@ -217,7 +479,9 @@ export function ApplicationDetailPage() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={!canScale || replicasInput <= 0}
+                  disabled={
+                    !canOperate || isGitOpsManaged || isHpaManaged || replicasInput <= 0
+                  }
                   onClick={() => setReplicasInput((v) => Math.max(0, v - 1))}
                 >
                   -
@@ -227,7 +491,7 @@ export function ApplicationDetailPage() {
                   type="number"
                   min={0}
                   max={10}
-                  disabled={!canScale}
+                  disabled={!canOperate || isGitOpsManaged || isHpaManaged}
                   value={replicasInput}
                   onChange={(e) =>
                     setReplicasInput(
@@ -240,7 +504,9 @@ export function ApplicationDetailPage() {
                   type="button"
                   variant="outline"
                   size="sm"
-                  disabled={!canScale || replicasInput >= 10}
+                  disabled={
+                    !canOperate || isGitOpsManaged || isHpaManaged || replicasInput >= 10
+                  }
                   onClick={() => setReplicasInput((v) => Math.min(10, v + 1))}
                 >
                   +
@@ -250,11 +516,106 @@ export function ApplicationDetailPage() {
 
             <Button
               className="w-full"
-              disabled={!canScale || scaleMutation.isPending}
+              disabled={
+                !canOperate ||
+                isGitOpsManaged ||
+                isHpaManaged ||
+                scaleMutation.isPending
+              }
               onClick={() => setConfirmOpen(true)}
             >
               Apply Scale ({replicasInput})
             </Button>
+          </CardContent>
+        </Card>
+      </div>
+
+      {/* Health Diagnostics & Revision History */}
+      <div className="grid gap-6 lg:grid-cols-2">
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <Stethoscope className="h-4 w-4 text-primary" />
+              Health Diagnostics
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2.5 text-xs">
+            {findings.length === 0 ? (
+              <p className="py-4 text-center text-muted-foreground">
+                Loading diagnostics...
+              </p>
+            ) : (
+              findings.map((f, idx) => (
+                <div
+                  key={`${f.title}-${idx}`}
+                  className="rounded-md border bg-muted/20 p-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-medium">{f.title}</span>
+                    <Badge
+                      variant={
+                        f.severity === "error"
+                          ? "danger"
+                          : f.severity === "warning"
+                          ? "outline"
+                          : "secondary"
+                      }
+                      className="uppercase text-[10px]"
+                    >
+                      {f.severity}
+                    </Badge>
+                  </div>
+                  <p className="mt-1 text-muted-foreground">{f.detail}</p>
+                </div>
+              ))
+            )}
+          </CardContent>
+        </Card>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <History className="h-4 w-4 text-primary" />
+              Revision History ({revisions.length})
+            </CardTitle>
+          </CardHeader>
+          <CardContent>
+            {revisions.length === 0 ? (
+              <p className="py-4 text-center text-xs text-muted-foreground">
+                No ReplicaSet revisions recorded yet.
+              </p>
+            ) : (
+              <div className="divide-y text-xs">
+                {revisions.slice(0, 6).map((rev) => (
+                  <div
+                    key={rev.replicaset}
+                    className="flex items-center justify-between gap-2 py-2.5"
+                  >
+                    <div className="min-w-0">
+                      <div className="flex items-center gap-2">
+                        <span className="font-mono font-semibold">
+                          Revision {rev.revision}
+                        </span>
+                        {rev.current && <Badge variant="secondary">Current</Badge>}
+                      </div>
+                      <p className="truncate font-mono text-muted-foreground">
+                        {rev.images.join(", ")}
+                      </p>
+                    </div>
+                    {canOperate && !rev.current && !isGitOpsManaged && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={rollbackMutation.isPending}
+                        onClick={() => rollbackMutation.mutate(rev.revision)}
+                      >
+                        Rollback
+                      </Button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            )}
           </CardContent>
         </Card>
       </div>
@@ -346,6 +707,129 @@ export function ApplicationDetailPage() {
           )}
         </CardContent>
       </Card>
+
+      {/* Update Configuration Modal */}
+      <Dialog open={editOpen} onOpenChange={setEditOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Update {dep.name}</DialogTitle>
+            <DialogDescription>
+              Triggers a rolling update for container image, port, or resource limits.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-3 py-2 text-xs">
+            <div className="space-y-1">
+              <Label htmlFor="edit-image">Container Image</Label>
+              <Input
+                id="edit-image"
+                value={editImage}
+                onChange={(e) => setEditImage(e.target.value)}
+                className="font-mono"
+              />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="edit-port">Container Port</Label>
+              <Input
+                id="edit-port"
+                type="number"
+                value={editPort}
+                onChange={(e) => setEditPort(Number(e.target.value) || 8080)}
+                className="font-mono"
+              />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="edit-cpu-req">CPU Req / Limit</Label>
+                <div className="flex gap-1">
+                  <Input
+                    id="edit-cpu-req"
+                    value={editCpuReq}
+                    onChange={(e) => setEditCpuReq(e.target.value)}
+                    className="font-mono"
+                  />
+                  <Input
+                    value={editCpuLim}
+                    onChange={(e) => setEditCpuLim(e.target.value)}
+                    className="font-mono"
+                  />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="edit-mem-req">Mem Req / Limit</Label>
+                <div className="flex gap-1">
+                  <Input
+                    id="edit-mem-req"
+                    value={editMemReq}
+                    onChange={(e) => setEditMemReq(e.target.value)}
+                    className="font-mono"
+                  />
+                  <Input
+                    value={editMemLim}
+                    onChange={(e) => setEditMemLim(e.target.value)}
+                    className="font-mono"
+                  />
+                </div>
+              </div>
+            </div>
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setEditOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              disabled={updateMutation.isPending}
+              onClick={() => updateMutation.mutate()}
+            >
+              {updateMutation.isPending ? "Updating..." : "Apply Update"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Typed-Name Delete Confirmation Modal */}
+      <Dialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Delete {dep.name}?</DialogTitle>
+            <DialogDescription>
+              This permanently removes the Deployment and its matching Service. Type{" "}
+              <span className="font-mono font-semibold">{dep.name}</span> to confirm.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-1.5 py-2">
+            <Label htmlFor="confirm-delete-name">Deployment Name</Label>
+            <Input
+              id="confirm-delete-name"
+              value={deleteConfirmText}
+              onChange={(e) => setDeleteConfirmText(e.target.value)}
+              placeholder={dep.name}
+              className="font-mono"
+            />
+          </div>
+          <DialogFooter>
+            <Button variant="outline" onClick={() => setDeleteOpen(false)}>
+              Cancel
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={deleteConfirmText !== dep.name || deleteMutation.isPending}
+              onClick={() => deleteMutation.mutate()}
+            >
+              {deleteMutation.isPending ? "Deleting..." : "Confirm Delete"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      <ConfirmDialog
+        open={restartOpen}
+        onOpenChange={setRestartOpen}
+        title={`Rolling Restart ${dep.name}?`}
+        description="Triggers a zero-downtime rolling restart by updating the pod template annotation."
+        confirmLabel="Confirm Restart"
+        loading={restartMutation.isPending}
+        onConfirm={() => restartMutation.mutate()}
+      />
 
       <ConfirmDialog
         open={confirmOpen}

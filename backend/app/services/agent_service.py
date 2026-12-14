@@ -26,8 +26,20 @@ from app.schemas.cluster import (
     ClusterCreate,
 )
 
-ALLOWED_OPERATIONS = frozenset({"SCALE_DEPLOYMENT", "GET_POD_LOGS"})
-DESTRUCTIVE_OPERATIONS: frozenset[str] = frozenset()
+ALLOWED_OPERATIONS = frozenset(
+    {
+        "SCALE_DEPLOYMENT",
+        "GET_POD_LOGS",
+        "CREATE_APPLICATION",
+        "UPDATE_APPLICATION",
+        "RESTART_APPLICATION",
+        "ROLLBACK_APPLICATION",
+        "DELETE_APPLICATION",
+        "ARGOCD_SYNC",
+        "ARGOCD_ROLLBACK",
+    }
+)
+DESTRUCTIVE_OPERATIONS: frozenset[str] = frozenset({"DELETE_APPLICATION"})
 
 
 def compute_effective_status(cluster: Cluster, now: datetime | None = None) -> tuple[str, bool]:
@@ -286,6 +298,31 @@ def upsert_snapshot(
     cluster.last_heartbeat_at = now
     cluster.status = "online"
     db.commit()
+
+    # Record a bounded monitoring sample when agent snapshot includes telemetry
+    mon = (data.summary or {}).get("monitoring") if data.summary else None
+    if isinstance(mon, dict):
+        from app.services.metrics_service import metrics_store
+        from app.services.monitoring_service import _record_bounded_sample
+
+        node_metrics = mon.get("node_metrics") or []
+        cpu_vals = [m["cpu_pct"] for m in node_metrics if m.get("cpu_pct") is not None]
+        mem_vals = [
+            m["memory_pct"] for m in node_metrics if m.get("memory_pct") is not None
+        ]
+        avg_cpu = round(sum(cpu_vals) / len(cpu_vals), 1) if cpu_vals else None
+        avg_mem = round(sum(mem_vals) / len(mem_vals), 1) if mem_vals else None
+        health = {
+            "nodes_ready": sum(1 for n in data.nodes if n.get("status") == "Ready"),
+            "nodes_total": len(data.nodes),
+            "pods_running": sum(1 for p in data.pods if p.get("status") == "Running"),
+            "pods_total": len(data.pods),
+            "restarts_total": sum(int(p.get("restart_count", 0)) for p in data.pods),
+        }
+        _record_bounded_sample(
+            db, cluster.id, avg_cpu, avg_mem, health, metrics_store.summary()
+        )
+
     return now
 
 

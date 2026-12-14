@@ -1,8 +1,19 @@
 import * as React from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "react-router-dom";
-import { LayoutGrid, List, RefreshCw, Search, SlidersHorizontal } from "lucide-react";
-import { fetchDeployments, scaleDeploymentRequest } from "@/api/endpoints";
+import {
+  LayoutGrid,
+  List,
+  Plus,
+  RefreshCw,
+  Search,
+  SlidersHorizontal,
+} from "lucide-react";
+import {
+  createApplicationRequest,
+  fetchDeployments,
+  scaleDeploymentRequest,
+} from "@/api/endpoints";
 import { useAuth } from "@/context/AuthContext";
 import { useCluster } from "@/context/ClusterContext";
 import { extractApiError, formatRelativeTime } from "@/lib/utils";
@@ -28,10 +39,22 @@ import {
   PageLoadingSkeleton,
 } from "@/components/ui/state-views";
 
+function parseEnvLines(raw: string): Array<{ name: string; value: string }> {
+  return raw
+    .split("\n")
+    .map((line) => line.trim())
+    .filter(Boolean)
+    .map((line) => {
+      const idx = line.indexOf("=");
+      if (idx === -1) return { name: line, value: "" };
+      return { name: line.slice(0, idx).trim(), value: line.slice(idx + 1).trim() };
+    });
+}
+
 export function ApplicationsPage() {
   const { hasRole } = useAuth();
   const { selectedClusterId } = useCluster();
-  const canScale = hasRole("admin", "developer");
+  const canOperate = hasRole("admin", "developer");
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
@@ -41,6 +64,19 @@ export function ApplicationsPage() {
   const [scaleTarget, setScaleTarget] = React.useState<Deployment | null>(null);
   const [desiredReplicas, setDesiredReplicas] = React.useState<number>(1);
   const [confirmOpen, setConfirmOpen] = React.useState(false);
+
+  const [createOpen, setCreateOpen] = React.useState(false);
+  const [appName, setAppName] = React.useState("");
+  const [appImage, setAppImage] = React.useState("nginxinc/nginx-unprivileged:alpine");
+  const [appReplicas, setAppReplicas] = React.useState(1);
+  const [appPort, setAppPort] = React.useState(8080);
+  const [cpuReq, setCpuReq] = React.useState("50m");
+  const [memReq, setMemReq] = React.useState("64Mi");
+  const [cpuLim, setCpuLim] = React.useState("250m");
+  const [memLim, setMemLim] = React.useState("256Mi");
+  const [envText, setEnvText] = React.useState("");
+  const [createService, setCreateService] = React.useState(true);
+  const [runAsNonRoot, setRunAsNonRoot] = React.useState(true);
 
   const deploymentsQuery = useQuery({
     queryKey: ["deployments", selectedClusterId],
@@ -75,6 +111,48 @@ export function ApplicationsPage() {
     },
   });
 
+  const createMutation = useMutation({
+    mutationFn: () =>
+      createApplicationRequest(
+        {
+          name: appName.trim(),
+          image: appImage.trim(),
+          replicas: appReplicas,
+          port: appPort,
+          cpu_request: cpuReq.trim(),
+          memory_request: memReq.trim(),
+          cpu_limit: cpuLim.trim(),
+          memory_limit: memLim.trim(),
+          env: parseEnvLines(envText),
+          create_service: createService,
+          run_as_non_root: runAsNonRoot,
+        },
+        selectedClusterId
+      ),
+    onSuccess: (res) => {
+      toast({
+        title: res.job_id ? "Deploy queued for agent" : "Application deployed",
+        description: res.job_id
+          ? `Job ${res.job_id.slice(0, 8)} queued for ${res.deployment}.`
+          : `${res.deployment} created in namespace ${res.namespace}.`,
+        variant: "success",
+      });
+      setCreateOpen(false);
+      setAppName("");
+      setEnvText("");
+      queryClient.invalidateQueries({ queryKey: ["deployments"] });
+      queryClient.invalidateQueries({ queryKey: ["services"] });
+      queryClient.invalidateQueries({ queryKey: ["operations"] });
+    },
+    onError: (err) => {
+      toast({
+        title: "Deploy failed",
+        description: extractApiError(err, "Unable to deploy application"),
+        variant: "error",
+      });
+    },
+  });
+
   if (deploymentsQuery.isLoading) return <PageLoadingSkeleton rows={4} />;
   if (deploymentsQuery.error) {
     return (
@@ -100,6 +178,8 @@ export function ApplicationsPage() {
     setConfirmOpen(true);
   };
 
+  const isScaleLocked = (dep: Deployment) => Boolean(dep.gitops?.managed || dep.hpa);
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -111,6 +191,12 @@ export function ApplicationsPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {canOperate && (
+            <Button size="sm" onClick={() => setCreateOpen(true)}>
+              <Plus className="h-3.5 w-3.5" />
+              Deploy App
+            </Button>
+          )}
           <div className="flex rounded-md border bg-card p-0.5">
             <Button
               variant={viewMode === "cards" ? "secondary" : "ghost"}
@@ -171,7 +257,7 @@ export function ApplicationsPage() {
       {filtered.length === 0 ? (
         <EmptyState
           title="No matching applications"
-          description="Try adjusting your search query or status filter."
+          description="Try adjusting your search query, status filter, or deploy a new application."
         />
       ) : viewMode === "cards" ? (
         <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
@@ -179,12 +265,26 @@ export function ApplicationsPage() {
             <Card key={dep.name} className="flex flex-col justify-between">
               <CardHeader className="pb-3">
                 <div className="flex items-start justify-between gap-2">
-                  <Link
-                    to={`/applications/${encodeURIComponent(dep.name)}`}
-                    className="font-mono text-sm font-semibold hover:text-primary hover:underline"
-                  >
-                    {dep.name}
-                  </Link>
+                  <div className="space-y-1">
+                    <Link
+                      to={`/applications/${encodeURIComponent(dep.name)}`}
+                      className="font-mono text-sm font-semibold hover:text-primary hover:underline"
+                    >
+                      {dep.name}
+                    </Link>
+                    <div className="flex flex-wrap gap-1">
+                      {dep.gitops?.managed && (
+                        <Badge variant="secondary" className="text-[10px]">
+                          Argo CD Managed
+                        </Badge>
+                      )}
+                      {dep.hpa && (
+                        <Badge variant="outline" className="text-[10px]">
+                          HPA ({dep.hpa.min_replicas}-{dep.hpa.max_replicas})
+                        </Badge>
+                      )}
+                    </div>
+                  </div>
                   <StatusBadge status={dep.status} />
                 </div>
                 <p className="font-mono text-xs text-muted-foreground">
@@ -212,10 +312,18 @@ export function ApplicationsPage() {
                     Created {formatRelativeTime(dep.created_at)}
                   </span>
                   <div className="flex items-center gap-2">
-                    {canScale && (
+                    {canOperate && (
                       <Button
                         size="sm"
                         variant="outline"
+                        disabled={isScaleLocked(dep)}
+                        title={
+                          dep.gitops?.managed
+                            ? "Managed by Argo CD"
+                            : dep.hpa
+                            ? "Managed by HPA"
+                            : undefined
+                        }
                         onClick={() => openScaleDialog(dep, dep.replicas.desired)}
                       >
                         <SlidersHorizontal className="h-3.5 w-3.5" />
@@ -271,10 +379,11 @@ export function ApplicationsPage() {
                       </td>
                       <td className="px-4 py-3 text-right">
                         <div className="inline-flex items-center gap-2">
-                          {canScale && (
+                          {canOperate && (
                             <Button
                               size="sm"
                               variant="outline"
+                              disabled={isScaleLocked(dep)}
                               onClick={() => openScaleDialog(dep, dep.replicas.desired)}
                             >
                               Scale
@@ -295,6 +404,168 @@ export function ApplicationsPage() {
           </CardContent>
         </Card>
       )}
+
+      {/* Deploy Application Dialog */}
+      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
+          <DialogHeader>
+            <DialogTitle>Deploy New Application</DialogTitle>
+            <DialogDescription>
+              Deploys a non-privileged workload into the{" "}
+              <span className="font-mono">workloads</span> namespace with resource bounds.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="grid gap-3 py-2 text-xs">
+            <div className="grid gap-3 sm:grid-cols-2">
+              <div className="space-y-1">
+                <Label htmlFor="deploy-name">Application Name</Label>
+                <Input
+                  id="deploy-name"
+                  value={appName}
+                  onChange={(e) => setAppName(e.target.value)}
+                  placeholder="my-web-app"
+                  className="font-mono"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="deploy-port">Container Port</Label>
+                <Input
+                  id="deploy-port"
+                  type="number"
+                  min={1}
+                  max={65535}
+                  value={appPort}
+                  onChange={(e) => setAppPort(Number(e.target.value) || 8080)}
+                  className="font-mono"
+                />
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="deploy-image">Container Image</Label>
+              <Input
+                id="deploy-image"
+                value={appImage}
+                onChange={(e) => setAppImage(e.target.value)}
+                placeholder="nginxinc/nginx-unprivileged:alpine"
+                className="font-mono"
+              />
+            </div>
+
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="space-y-1">
+                <Label htmlFor="deploy-replicas">Replicas (0–10)</Label>
+                <Input
+                  id="deploy-replicas"
+                  type="number"
+                  min={0}
+                  max={10}
+                  value={appReplicas}
+                  onChange={(e) =>
+                    setAppReplicas(Math.max(0, Math.min(10, Number(e.target.value) || 0)))
+                  }
+                  className="font-mono"
+                />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="cpu-req">CPU Req / Limit</Label>
+                <div className="flex gap-1">
+                  <Input
+                    id="cpu-req"
+                    value={cpuReq}
+                    onChange={(e) => setCpuReq(e.target.value)}
+                    className="font-mono"
+                  />
+                  <Input
+                    aria-label="CPU Limit"
+                    value={cpuLim}
+                    onChange={(e) => setCpuLim(e.target.value)}
+                    className="font-mono"
+                  />
+                </div>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="mem-req">Mem Req / Limit</Label>
+                <div className="flex gap-1">
+                  <Input
+                    id="mem-req"
+                    value={memReq}
+                    onChange={(e) => setMemReq(e.target.value)}
+                    className="font-mono"
+                  />
+                  <Input
+                    aria-label="Memory Limit"
+                    value={memLim}
+                    onChange={(e) => setMemLim(e.target.value)}
+                    className="font-mono"
+                  />
+                </div>
+              </div>
+            </div>
+
+            <div className="space-y-1">
+              <Label htmlFor="deploy-env">
+                Non-Sensitive Environment Variables (KEY=VALUE per line)
+              </Label>
+              <textarea
+                id="deploy-env"
+                rows={3}
+                value={envText}
+                onChange={(e) => setEnvText(e.target.value)}
+                placeholder={"APP_ENV=production\nLOG_LEVEL=info"}
+                className="w-full rounded-md border bg-background px-3 py-2 font-mono text-xs focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring"
+              />
+            </div>
+
+            <label className="flex cursor-pointer items-center justify-between rounded-md border p-2.5">
+              <div>
+                <p className="font-medium">Create ClusterIP Service</p>
+                <p className="text-muted-foreground">
+                  Exposes the deployment internally on port {appPort}
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={createService}
+                onChange={(e) => setCreateService(e.target.checked)}
+                className="h-4 w-4 accent-primary"
+              />
+            </label>
+
+            <label className="flex cursor-pointer items-center justify-between rounded-md border p-2.5">
+              <div>
+                <p className="font-medium">Enforce runAsNonRoot</p>
+                <p className="text-muted-foreground">
+                  Recommended pod security baseline
+                </p>
+              </div>
+              <input
+                type="checkbox"
+                checked={runAsNonRoot}
+                onChange={(e) => setRunAsNonRoot(e.target.checked)}
+                className="h-4 w-4 accent-primary"
+              />
+            </label>
+          </div>
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setCreateOpen(false)}
+              disabled={createMutation.isPending}
+            >
+              Cancel
+            </Button>
+            <Button
+              type="button"
+              disabled={!appName.trim() || !appImage.trim() || createMutation.isPending}
+              onClick={() => createMutation.mutate()}
+            >
+              {createMutation.isPending ? "Deploying..." : "Deploy Application"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       {/* Scale Confirmation Dialog */}
       {scaleTarget && (

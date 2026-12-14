@@ -90,3 +90,77 @@ def test_collect_snapshot_builds_bounded_payload():
     assert snap["kubernetes_version"] == "v1.37.0"
     assert snap["summary"]["nodes_total"] == 1
     assert snap["summary"]["nodes_ready"] == 1
+
+
+def test_create_application_blocks_sensitive_env_and_creates_safe_workload():
+    core_api = MagicMock()
+    apps_api = MagicMock()
+
+    with pytest.raises(ValueError, match="Sensitive env var"):
+        execute_typed_operation(
+            operation_type="CREATE_APPLICATION",
+            payload={
+                "name": "sample-web",
+                "image": "nginxinc/nginx-unprivileged:alpine",
+                "env": [{"name": "DB_PASSWORD", "value": "1234"}],
+            },
+            core_api=core_api,
+            apps_api=apps_api,
+            default_namespace="workloads",
+        )
+
+    res = execute_typed_operation(
+        operation_type="CREATE_APPLICATION",
+        payload={
+            "name": "sample-web",
+            "image": "nginxinc/nginx-unprivileged:alpine",
+            "replicas": 2,
+            "port": 8080,
+            "env": [{"name": "APP_ENV", "value": "production"}],
+            "create_service": True,
+        },
+        core_api=core_api,
+        apps_api=apps_api,
+        default_namespace="workloads",
+    )
+    assert res["deployment"] == "sample-web"
+    assert res["service_created"] is True
+    apps_api.create_namespaced_deployment.assert_called_once()
+    core_api.create_namespaced_service.assert_called_once()
+
+
+def test_blocks_direct_mutation_on_argocd_managed_deployment():
+    core_api = MagicMock()
+    apps_api = MagicMock()
+    apps_api.read_namespaced_deployment.return_value = SimpleNamespace(
+        metadata=SimpleNamespace(
+            labels={"argocd.argoproj.io/instance": "demo-gitops"},
+            annotations={},
+        )
+    )
+
+    with pytest.raises(ValueError, match="managed by Argo CD"):
+        execute_typed_operation(
+            operation_type="RESTART_APPLICATION",
+            payload={"name": "demo-nginx"},
+            core_api=core_api,
+            apps_api=apps_api,
+            default_namespace="workloads",
+        )
+
+
+def test_argocd_sync_patches_application_object():
+    core_api = MagicMock()
+    apps_api = MagicMock()
+    custom_api = MagicMock()
+
+    res = execute_typed_operation(
+        operation_type="ARGOCD_SYNC",
+        payload={"name": "demo-gitops", "argocd_namespace": "argocd", "username": "admin"},
+        core_api=core_api,
+        apps_api=apps_api,
+        default_namespace="workloads",
+        custom_api=custom_api,
+    )
+    assert res["application"] == "demo-gitops"
+    custom_api.patch_namespaced_custom_object.assert_called_once()

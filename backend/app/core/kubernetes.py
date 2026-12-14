@@ -12,7 +12,7 @@ def get_api_client():
     else:
         config.load_kube_config(
             config_file=settings.k8s_kubeconfig_path,
-            context=settings.k8s_context
+            context=settings.k8s_context,
         )
 
     return client.ApiClient()
@@ -24,3 +24,11 @@ def get_core_api():
 
 def get_apps_api():
     return client.AppsV1Api(get_api_client())
+
+
+def get_autoscaling_api():
+    return client.AutoscalingV2Api(get_api_client())
+
+
+def get_custom_objects_api():
+    return client.CustomObjectsApi(get_api_client())

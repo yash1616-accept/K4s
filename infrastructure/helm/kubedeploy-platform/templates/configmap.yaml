@@ -17,3 +17,7 @@ data:
   BACKEND_UPSTREAM: "{{ include "kubedeploy-platform.fullname" . }}-backend:{{ .Values.backend.service.port }}"
   POSTGRES_USER: {{ .Values.postgresql.username | quote }}
   POSTGRES_DB: {{ .Values.postgresql.database | quote }}
+  ARGOCD_ENABLED: {{ .Values.gitops.argocd.enabled | quote }}
+  ARGOCD_NAMESPACE: {{ .Values.gitops.argocd.namespace | quote }}
+  PROMETHEUS_URL: {{ .Values.monitoring.prometheusUrl | quote }}
+  GRAFANA_URL: {{ .Values.monitoring.grafanaUrl | quote }}

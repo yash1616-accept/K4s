@@ -27,9 +27,10 @@ build/
 .DS_Store
 Thumbs.db
 
-# Kubernetes credentials
+# Credentials & local state
 kubeconfig
 *.kubeconfig
+backups/
 
 # Terraform
 .terraform/

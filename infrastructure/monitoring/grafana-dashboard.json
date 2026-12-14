@@ -1,0 +1,60 @@
+{
+  "id": null,
+  "uid": "kubedeploy-overview",
+  "title": "KubeDeploy Control Plane & Workloads",
+  "tags": ["kubedeploy", "kubernetes"],
+  "timezone": "browser",
+  "schemaVersion": 39,
+  "version": 1,
+  "refresh": "15s",
+  "panels": [
+    {
+      "id": 1,
+      "type": "stat",
+      "title": "API Request Rate (req/s)",
+      "gridPos": { "h": 6, "w": 6, "x": 0, "y": 0 },
+      "targets": [
+        {
+          "expr": "sum(rate(kubedeploy_http_requests_total[5m]))",
+          "legendFormat": "req/s"
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "type": "stat",
+      "title": "API Error Rate (%)",
+      "gridPos": { "h": 6, "w": 6, "x": 6, "y": 0 },
+      "targets": [
+        {
+          "expr": "100 * (sum(rate(kubedeploy_http_requests_total{status_code=~\"5..\"}[5m])) / clamp_min(sum(rate(kubedeploy_http_requests_total[5m])), 0.001))",
+          "legendFormat": "5xx %"
+        }
+      ]
+    },
+    {
+      "id": 3,
+      "type": "timeseries",
+      "title": "API Average Latency (ms)",
+      "gridPos": { "h": 8, "w": 12, "x": 0, "y": 6 },
+      "targets": [
+        {
+          "expr": "1000 * (sum(rate(kubedeploy_http_request_duration_seconds_sum[5m])) / clamp_min(sum(rate(kubedeploy_http_request_duration_seconds_count[5m])), 0.001))",
+          "legendFormat": "avg latency ms"
+        }
+      ]
+    },
+    {
+      "id": 4,
+      "type": "timeseries",
+      "title": "Remote Operation Jobs",
+      "gridPos": { "h": 8, "w": 12, "x": 12, "y": 6 },
+      "targets": [
+        {
+          "expr": "kubedeploy_operation_jobs_total",
+          "legendFormat": "{{status}}"
+        }
+      ]
+    }
+  ]
+}

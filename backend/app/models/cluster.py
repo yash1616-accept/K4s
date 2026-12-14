@@ -5,6 +5,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    Float,
     ForeignKey,
     Integer,
     String,
@@ -163,4 +164,25 @@ class OperationJob(Base):
     )
     completed_at: Mapped[datetime | None] = mapped_column(
         DateTime(timezone=True), nullable=True
+    )
+
+
+class MonitoringSample(Base):
+    __tablename__ = "monitoring_samples"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    cluster_id: Mapped[int | None] = mapped_column(
+        ForeignKey("clusters.id", ondelete="CASCADE"), nullable=True, index=True
+    )
+    cpu_utilization_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    memory_utilization_pct: Mapped[float | None] = mapped_column(Float, nullable=True)
+    nodes_ready: Mapped[int] = mapped_column(Integer, default=0)
+    nodes_total: Mapped[int] = mapped_column(Integer, default=0)
+    pods_running: Mapped[int] = mapped_column(Integer, default=0)
+    pods_total: Mapped[int] = mapped_column(Integer, default=0)
+    restarts_total: Mapped[int] = mapped_column(Integer, default=0)
+    api_error_rate_pct: Mapped[float] = mapped_column(Float, default=0.0)
+    api_avg_latency_ms: Mapped[float] = mapped_column(Float, default=0.0)
+    collected_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), server_default=func.now(), index=True
     )

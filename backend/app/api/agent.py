@@ -1,7 +1,9 @@
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from sqlalchemy.orm import Session
 
 from app.core.agent_auth import get_current_agent_cluster
+from app.core.config import settings
+from app.core.rate_limit import get_client_ip, rate_limiter
 from app.db.session import get_db
 from app.models.cluster import Cluster
 from app.schemas.cluster import (
@@ -33,9 +35,16 @@ router = APIRouter(
 
 @router.post("/enroll", response_model=AgentEnrollResponse)
 def agent_enroll(
+    request: Request,
     data: AgentEnrollRequest,
     db: Session = Depends(get_db),
 ):
+    client_ip = get_client_ip(request)
+    rate_limiter.check(
+        key=f"agent-enroll:{client_ip}",
+        max_attempts=settings.agent_enroll_rate_limit_max_attempts,
+        window_seconds=settings.agent_enroll_rate_limit_window_seconds,
+    )
     return enroll_agent(db, data)
 
 

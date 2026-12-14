@@ -105,6 +105,33 @@ ingress:
   #      - kubedeploy.local
 
 monitoring:
-  prometheusScrape: false
+  prometheusScrape: true
   metricsPath: /metrics
   metricsPort: "8000"
+  prometheusUrl: ""
+  grafanaUrl: ""
+
+gitops:
+  argocd:
+    enabled: false
+    namespace: argocd
+
+workloadsGuardrails:
+  enabled: true
+  quota:
+    requestsCpu: "2"
+    requestsMemory: "2Gi"
+    limitsCpu: "4"
+    limitsMemory: "4Gi"
+    pods: "20"
+    services: "15"
+    deployments: "15"
+  limitRange:
+    defaultRequestCpu: "50m"
+    defaultRequestMemory: "64Mi"
+    defaultLimitCpu: "250m"
+    defaultLimitMemory: "256Mi"
+    minCpu: "10m"
+    minMemory: "16Mi"
+    maxCpu: "2"
+    maxMemory: "2Gi"

@@ -26,6 +26,11 @@ rbac:
   create: true
   serviceAccountName: kubedeploy-agent
 
+gitops:
+  argocd:
+    enabled: false
+    namespace: argocd
+
 resources:
   requests:
     cpu: 50m

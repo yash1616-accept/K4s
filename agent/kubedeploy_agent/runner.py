@@ -4,6 +4,7 @@ import time
 from kubedeploy_agent.client import ControlPlaneClient
 from kubedeploy_agent.config import AgentConfig
 from kubedeploy_agent.k8s_executor import (
+    MUTATING_OPERATIONS,
     collect_snapshot,
     execute_typed_operation,
     load_k8s_clients,
@@ -39,7 +40,7 @@ def run_once(
             )
             cp.report_job_result(job_id, "succeeded", result=result)
             # Refresh snapshot immediately after mutation
-            if job["operation_type"] == "SCALE_DEPLOYMENT":
+            if job["operation_type"] in MUTATING_OPERATIONS:
                 cp.push_snapshot(collect_snapshot(core_api, apps_api, cfg.namespace))
         except Exception as exc:
             logger.exception("Operation job %s failed", job_id)
