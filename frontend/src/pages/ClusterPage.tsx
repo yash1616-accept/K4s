@@ -3,15 +3,19 @@ import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { z } from "zod";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "react-router-dom";
 import {
+  CheckCircle2,
   Copy,
   Cpu,
   HardDrive,
   KeyRound,
+  Link2,
   Plus,
   RefreshCw,
   Server,
   ShieldOff,
+  Terminal,
 } from "lucide-react";
 import {
   fetchNodes,
@@ -22,11 +26,17 @@ import {
 } from "@/api/endpoints";
 import { useAuth } from "@/context/AuthContext";
 import { useCluster } from "@/context/ClusterContext";
-import { extractApiError, formatRelativeTime } from "@/lib/utils";
+import { cn, extractApiError, formatRelativeTime } from "@/lib/utils";
 import type { ClusterNode, ClusterRecord } from "@/types/api";
 import { Button } from "@/components/ui/button";
 import { Badge } from "@/components/ui/badge";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card";
 import {
   Dialog,
   DialogContent,
@@ -37,6 +47,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { BlurFade, SpotlightCard } from "@/components/ui/react-bits";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { useToast } from "@/components/ui/toast";
 import {
@@ -59,6 +70,41 @@ const registerSchema = z.object({
 
 type RegisterValues = z.infer<typeof registerSchema>;
 
+function buildAgentCommand(
+  method: "cli" | "helm" | "docker",
+  origin: string,
+  token: string,
+  namespace = "workloads"
+): string {
+  const safeToken = token || "<ENROLLMENT_TOKEN>";
+  const dockerOrigin = origin.replace(
+    /^(https?:\/\/)(localhost|127\.0\.0\.1)(:\d+)?/i,
+    "$1host.docker.internal$3"
+  );
+  if (method === "cli") {
+    return `python kubedeploy.py connect-agent --token ${safeToken} --url ${dockerOrigin} --namespace ${namespace}`;
+  }
+  if (method === "helm") {
+    return [
+      "helm upgrade --install kubedeploy-agent oci://ghcr.io/yash1616-accept/charts/kubedeploy-agent \\",
+      "  --namespace kubedeploy-agent --create-namespace \\",
+      `  --set controlPlaneUrl="${origin}" \\`,
+      `  --set workloadsNamespace="${namespace}" \\`,
+      `  --set enrollmentToken="${safeToken}"`,
+    ].join("\n");
+  }
+  return [
+    "docker run --rm --name kubedeploy-agent --add-host host.docker.internal:host-gateway \\",
+    `  -e CONTROL_PLANE_URL=${dockerOrigin} \\`,
+    `  -e ENROLLMENT_TOKEN=${safeToken} \\`,
+    `  -e CLUSTER_NAMESPACE=${namespace} \\`,
+    "  -e K8S_IN_CLUSTER=false \\",
+    "  -e KUBECONFIG=/tmp/kubeconfig \\",
+    "  -v ~/.kube/config:/tmp/kubeconfig:ro \\",
+    "  ghcr.io/yash1616-accept/kubedeploy-agent:0.5.0",
+  ].join("\n");
+}
+
 export function ClusterPage() {
   const { hasRole } = useAuth();
   const isAdmin = hasRole("admin");
@@ -68,17 +114,36 @@ export function ClusterPage() {
     setSelectedClusterId,
     refetchClusters,
   } = useCluster();
+  const [searchParams, setSearchParams] = useSearchParams();
   const queryClient = useQueryClient();
   const { toast } = useToast();
 
   const [selectedNode, setSelectedNode] = React.useState<ClusterNode | null>(null);
   const [onboardOpen, setOnboardOpen] = React.useState(false);
+  const [connectMethod, setConnectMethod] = React.useState<"helm" | "cli" | "docker">(
+    "helm"
+  );
   const [issuedSecret, setIssuedSecret] = React.useState<{
     title: string;
     token: string;
     label: string;
+    namespace?: string;
+    isEnrollmentToken?: boolean;
   } | null>(null);
   const [revokeTarget, setRevokeTarget] = React.useState<ClusterRecord | null>(null);
+
+  React.useEffect(() => {
+    if (searchParams.get("connect") === "1" && isAdmin) {
+      setOnboardOpen(true);
+      searchParams.delete("connect");
+      setSearchParams(searchParams, { replace: true });
+    }
+  }, [searchParams, setSearchParams, isAdmin]);
+
+  const origin =
+    typeof window !== "undefined" && window.location?.origin
+      ? window.location.origin
+      : "http://localhost:8080";
 
   const nodesQuery = useQuery({
     queryKey: ["nodes", selectedClusterId],
@@ -118,6 +183,8 @@ export function ClusterPage() {
           title: `Enrollment Token for ${res.cluster.name}`,
           token: res.enrollment_token,
           label: "One-time enrollment token (expires in 15m)",
+          namespace: res.cluster.namespace,
+          isEnrollmentToken: true,
         });
       }
     },
@@ -137,6 +204,7 @@ export function ClusterPage() {
         title: "New Enrollment Token",
         token: res.enrollment_token,
         label: "One-time enrollment token",
+        isEnrollmentToken: true,
       });
     },
     onError: (err) => {
@@ -155,6 +223,7 @@ export function ClusterPage() {
         title: "Rotated Agent Credential",
         token: res.agent_token,
         label: `Scoped agent token (prefix ${res.token_prefix})`,
+        isEnrollmentToken: false,
       });
       refetchClusters();
     },
@@ -204,6 +273,13 @@ export function ClusterPage() {
       ? nodes.find((n) => n.name === selectedNode.name)!
       : nodes[0] ?? null;
 
+  const sampleCommand = buildAgentCommand(
+    connectMethod,
+    origin,
+    issuedSecret?.isEnrollmentToken ? issuedSecret.token : "<ENROLLMENT_TOKEN>",
+    issuedSecret?.namespace ?? "workloads"
+  );
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
@@ -237,6 +313,120 @@ export function ClusterPage() {
         </div>
       </div>
 
+      {/* Cluster Connection Section */}
+      <BlurFade>
+        <SpotlightCard>
+          <CardHeader className="pb-3">
+            <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <CardTitle className="flex items-center gap-2 text-sm">
+                  <Link2 className="h-4 w-4 text-primary" />
+                  Cluster Connection Center
+                </CardTitle>
+                <CardDescription className="text-xs">
+                  Connect any Kubernetes cluster (Kind, EKS, GKE, AKS, k3s, or bare-metal)
+                  over outbound HTTPS without exposing its Kubernetes API publicly.
+                </CardDescription>
+              </div>
+              {isAdmin && (
+                <Button
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => setOnboardOpen(true)}
+                  className="shrink-0"
+                >
+                  <Plus className="h-3.5 w-3.5" />
+                  Connect New Cluster
+                </Button>
+              )}
+            </div>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="grid gap-3 sm:grid-cols-3 text-xs">
+              <div className="rounded-lg border bg-muted/30 p-3">
+                <p className="font-semibold text-foreground">
+                  1. Register & Mint Token
+                </p>
+                <p className="mt-1 text-muted-foreground">
+                  {isAdmin
+                    ? "Click Onboard Cluster (Agent Mode) to generate a one-time 15-minute kde_ enrollment token."
+                    : "Ask a KubeDeploy Admin to register a cluster and share an enrollment token."}
+                </p>
+              </div>
+              <div className="rounded-lg border bg-muted/30 p-3">
+                <p className="font-semibold text-foreground">
+                  2. Start Cluster Agent
+                </p>
+                <p className="mt-1 text-muted-foreground">
+                  Deploy <span className="font-mono">kubedeploy-agent</span> inside the
+                  target cluster via Helm, CLI, or Docker. It dials home outbound only.
+                </p>
+              </div>
+              <div className="rounded-lg border bg-muted/30 p-3">
+                <p className="font-semibold text-foreground">
+                  3. Select & Operate
+                </p>
+                <p className="mt-1 text-muted-foreground">
+                  Once status turns{" "}
+                  <span className="inline-flex items-center gap-1 font-medium text-emerald-600 dark:text-emerald-400">
+                    <CheckCircle2 className="h-3 w-3" /> online
+                  </span>
+                  , switch clusters from the header selector anytime.
+                </p>
+              </div>
+            </div>
+
+            <div className="space-y-2 rounded-lg border bg-muted/25 p-3">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="flex items-center gap-1.5 text-xs font-medium">
+                  <Terminal className="h-3.5 w-3.5 text-primary" />
+                  <span>Agent Installation Command</span>
+                </div>
+                <div className="flex flex-wrap items-center gap-1">
+                  {(
+                    [
+                      ["helm", "Helm Chart"],
+                      ["cli", "CLI Launcher"],
+                      ["docker", "Docker"],
+                    ] as const
+                  ).map(([key, label]) => (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() => setConnectMethod(key)}
+                      className={cn(
+                        "rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors",
+                        connectMethod === key
+                          ? "bg-primary text-primary-foreground"
+                          : "bg-muted text-muted-foreground hover:text-foreground"
+                      )}
+                    >
+                      {label}
+                    </button>
+                  ))}
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    className="h-7 px-2 text-[11px]"
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(sampleCommand);
+                      toast({ title: "Copied command to clipboard", variant: "success" });
+                    }}
+                  >
+                    <Copy className="h-3 w-3" />
+                    Copy
+                  </Button>
+                </div>
+              </div>
+              <pre className="overflow-x-auto rounded-md border bg-background/90 p-2.5 font-mono text-[11px] leading-relaxed">
+                {sampleCommand}
+              </pre>
+            </div>
+          </CardContent>
+        </SpotlightCard>
+      </BlurFade>
+
       {/* Managed Clusters & Agent Onboarding */}
       {clusters.length > 0 && (
         <Card>
@@ -250,7 +440,7 @@ export function ClusterPage() {
             {clusters.map((c) => (
               <div
                 key={c.id}
-                className="flex flex-col gap-3 rounded-md border p-3.5 sm:flex-row sm:items-center sm:justify-between"
+                className="flex flex-col gap-3 rounded-lg border p-3.5 sm:flex-row sm:items-center sm:justify-between"
               >
                 <div className="min-w-0 space-y-1 text-xs">
                   <div className="flex flex-wrap items-center gap-2">
@@ -533,7 +723,7 @@ export function ClusterPage() {
       {/* Issued Token Display */}
       {issuedSecret && (
         <Dialog open={Boolean(issuedSecret)} onOpenChange={() => setIssuedSecret(null)}>
-          <DialogContent>
+          <DialogContent className="sm:max-w-lg">
             <DialogHeader>
               <DialogTitle>{issuedSecret.title}</DialogTitle>
               <DialogDescription>
@@ -556,6 +746,41 @@ export function ClusterPage() {
                 <Copy className="h-3.5 w-3.5" />
                 Copy Token
               </Button>
+
+              {issuedSecret.isEnrollmentToken && (
+                <div className="space-y-1.5 border-t pt-3">
+                  <p className="font-medium text-foreground">
+                    Quick Connect Command ({connectMethod.toUpperCase()})
+                  </p>
+                  <pre className="overflow-x-auto rounded-md border bg-muted/30 p-2.5 font-mono text-[11px] leading-relaxed">
+                    {buildAgentCommand(
+                      connectMethod,
+                      origin,
+                      issuedSecret.token,
+                      issuedSecret.namespace ?? "workloads"
+                    )}
+                  </pre>
+                  <Button
+                    type="button"
+                    variant="secondary"
+                    size="sm"
+                    onClick={async () => {
+                      await navigator.clipboard.writeText(
+                        buildAgentCommand(
+                          connectMethod,
+                          origin,
+                          issuedSecret.token,
+                          issuedSecret.namespace ?? "workloads"
+                        )
+                      );
+                      toast({ title: "Copied connect command", variant: "success" });
+                    }}
+                  >
+                    <Copy className="h-3.5 w-3.5" />
+                    Copy Connect Command
+                  </Button>
+                </div>
+              )}
             </div>
             <DialogFooter>
               <Button type="button" onClick={() => setIssuedSecret(null)}>

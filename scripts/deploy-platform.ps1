@@ -2,8 +2,8 @@ param(
     [string]$ClusterName = "kubedeploy",
     [switch]$SkipBuild,
     [switch]$Open,
-    [string]$AdminUsername = "yash0007",
-    [string]$AdminEmail = "admin@kubedeploy.local",
+    [string]$AdminUsername = "",
+    [string]$AdminEmail = "",
     [string]$AdminPassword = ""
 )
 
@@ -85,18 +85,12 @@ kubectl rollout status deployment/kubedeploy-frontend -n kubedeploy --timeout=18
 
 # Ensure an admin user exists in the in-cluster PostgreSQL database
 $inClusterUsers = kubectl exec -n kubedeploy deploy/kubedeploy-backend -- python -c "from sqlalchemy import func, select; from app.db.session import SessionLocal; from app.models.user import User; db = SessionLocal(); print(db.scalar(select(func.count()).select_from(User)) or 0); db.close()"
-if ([int]$inClusterUsers -eq 0) {
-    $generated = $false
-    if (-not $AdminPassword) {
-        $AdminPassword = "KubeDeploy_" + (New-RandomHex 6)
-        $generated = $true
-    }
-    kubectl exec -n kubedeploy deploy/kubedeploy-backend -- python -c "import sys; from app.db.session import SessionLocal; from app.models.user import User; from app.core.security import hash_password; db = SessionLocal(); db.add(User(username=sys.argv[1], email=sys.argv[2], hashed_password=hash_password(sys.argv[3]), role='admin', is_active=True)); db.commit(); db.close()" "$AdminUsername" "$AdminEmail" "$AdminPassword"
-    Write-Host "`nInitialized in-cluster admin user:" -ForegroundColor Yellow
-    Write-Host "  Username: $AdminUsername" -ForegroundColor Yellow
-    if ($generated) {
-        Write-Host "  Password: $AdminPassword" -ForegroundColor Yellow
-    }
+if ([int]$inClusterUsers -eq 0 -and $AdminUsername -and $AdminPassword) {
+    $resolvedEmail = if ($AdminEmail) { $AdminEmail } else { "$AdminUsername@kubedeploy.local" }
+    kubectl exec -n kubedeploy deploy/kubedeploy-backend -- python -c "import sys; from app.db.session import SessionLocal; from app.models.user import User; from app.core.security import hash_password; db = SessionLocal(); db.add(User(username=sys.argv[1], email=sys.argv[2], hashed_password=hash_password(sys.argv[3]), role='admin', is_active=True)); db.commit(); db.close()" "$AdminUsername" "$resolvedEmail" "$AdminPassword"
+    Write-Host "`nInitialized in-cluster admin user: $AdminUsername" -ForegroundColor Yellow
+} elseif ([int]$inClusterUsers -eq 0) {
+    Write-Host "`nNo default admin user created. Use the Register tab on first login to create your Admin account." -ForegroundColor Yellow
 }
 
 Write-Host "`nPlatform deployed successfully in namespace 'kubedeploy'." -ForegroundColor Green

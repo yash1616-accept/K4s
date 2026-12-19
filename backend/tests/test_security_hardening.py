@@ -28,6 +28,7 @@ client = TestClient(app)
 
 @pytest.fixture()
 def db_session():
+    client.cookies.clear()
     rate_limiter.reset()
     Base.metadata.create_all(bind=engine)
     db = TestingSessionLocal()
@@ -46,6 +47,7 @@ def db_session():
     yield db, user
 
     app.dependency_overrides.clear()
+    client.cookies.clear()
     rate_limiter.reset()
     db.close()
     Base.metadata.drop_all(bind=engine)
@@ -109,3 +111,144 @@ def test_agent_enroll_rate_limiting(db_session, monkeypatch):
         json={"enrollment_token": "kde_invalid_token_value_123456"},
     )
     assert blocked.status_code == 429
+
+
+def test_login_trims_username_whitespace_and_public_registration(db_session, monkeypatch):
+    db, _ = db_session
+    # Trimmed login succeeds for secadmin
+    ok = client.post(
+        "/api/auth/login",
+        data={"username": " secadmin ", "password": "ValidPass123!"},
+    )
+    assert ok.status_code == 200
+    assert "access_token" in ok.json()
+
+    status_resp = client.get("/api/auth/setup-status")
+    assert status_resp.status_code == 200
+    assert status_resp.json()["has_users"] is True
+
+    # Developer self-registration works
+    dev_res = client.post(
+        "/api/auth/register-public",
+        json={
+            "username": "newdev1",
+            "email": "newdev1@example.com",
+            "password": "StrongDevPassword123!",
+            "role": "developer",
+        },
+    )
+    assert dev_res.status_code == 201
+    assert dev_res.json()["user"]["role"] == "developer"
+    assert dev_res.json()["access_token"]
+
+    # Uninvited admin registration rejected when users exist
+    no_code = client.post(
+        "/api/auth/register-public",
+        json={
+            "username": "rogueadmin",
+            "email": "rogue@example.com",
+            "password": "StrongAdminPass123!",
+            "role": "admin",
+        },
+    )
+    assert no_code.status_code == 403
+
+    # Admin registration succeeds when ADMIN_REGISTRATION_CODE matches
+    monkeypatch.setattr(settings, "admin_registration_code", "ORG-ADMIN-2026")
+    with_code = client.post(
+        "/api/auth/register-public",
+        json={
+            "username": "invitedadmin",
+            "email": "invited@example.com",
+            "password": "StrongAdminPass123!",
+            "role": "admin",
+            "admin_code": "ORG-ADMIN-2026",
+        },
+    )
+    assert with_code.status_code == 201
+    assert with_code.json()["user"]["role"] == "admin"
+
+
+def test_httponly_cookie_session_persists_and_logout_clears(db_session):
+    login_res = client.post(
+        "/api/auth/login",
+        data={"username": "secadmin", "password": "ValidPass123!"},
+    )
+    assert login_res.status_code == 200
+    assert "kubedeploy_session" in login_res.cookies
+
+    # Simulate browser reload where Authorization header isn't attached, only HttpOnly cookie
+    me_res = client.get("/api/auth/me")
+    assert me_res.status_code == 200
+    assert me_res.json()["username"] == "secadmin"
+
+    logout_res = client.post("/api/auth/logout")
+    assert logout_res.status_code == 200
+
+    after_logout = client.get("/api/auth/me")
+    assert after_logout.status_code == 401
+
+
+def test_owasp_password_csrf_payload_and_path_validation(db_session):
+    _, admin = db_session
+
+    # 1. COOP & CORP security headers present
+    health = client.get("/api/health")
+    assert health.headers["cross-origin-opener-policy"] == "same-origin"
+    assert health.headers["cross-origin-resource-policy"] == "same-origin"
+
+    # 2. Password strength rejects missing digit or containing username
+    weak_digit = client.post(
+        "/api/auth/register-public",
+        json={
+            "username": "weakuser",
+            "email": "weak@example.com",
+            "password": "OnlyLettersHereNoNum!",
+            "role": "viewer",
+        },
+    )
+    assert weak_digit.status_code == 422
+
+    weak_contains_user = client.post(
+        "/api/auth/register-public",
+        json={
+            "username": "alexdev",
+            "email": "alex@example.com",
+            "password": "MyAlexDevPassword123!",
+            "role": "viewer",
+        },
+    )
+    assert weak_contains_user.status_code == 422
+
+    # 3. Cookie-auth mutation from untrusted cross-site Origin blocked with 403 CSRF
+    login_res = client.post(
+        "/api/auth/login",
+        data={"username": "secadmin", "password": "ValidPass123!"},
+    )
+    assert login_res.status_code == 200
+    csrf_res = client.post(
+        "/api/clusters",
+        json={"name": "evil-cluster", "mode": "agent", "namespace": "workloads"},
+        headers={"Origin": "https://evil-attacker.example"},
+    )
+    assert csrf_res.status_code == 403
+    assert "CSRF" in csrf_res.json()["detail"]
+
+    # 4. Oversized Content-Length blocked with 413
+    too_big = client.post(
+        "/api/auth/logout",
+        headers={"Content-Length": str(10_000_000)},
+    )
+    assert too_big.status_code == 413
+
+    # 5. Invalid Kubernetes resource path parameter blocked with 422
+    from app.core.dependencies import get_current_user
+
+    app.dependency_overrides[get_current_user] = lambda: admin
+    bad_dep = client.get("/api/deployments/INVALID_NAME!")
+    assert bad_dep.status_code == 422
+    bad_pod = client.get("/api/pods/INVALID_POD!")
+    assert bad_pod.status_code == 422
+
+
+

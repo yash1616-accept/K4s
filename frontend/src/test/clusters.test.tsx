@@ -100,6 +100,7 @@ describe("Multi-cluster onboarding workflow", () => {
 
     const nodeMatches = await screen.findAllByText("kubedeploy-control-plane");
     expect(nodeMatches.length).toBeGreaterThanOrEqual(1);
+    expect(screen.getByText(/cluster connection center/i)).toBeInTheDocument();
 
     await user.click(screen.getByRole("button", { name: /onboard cluster/i }));
     await user.type(screen.getByLabelText(/cluster name/i), "edge-eu");
@@ -107,8 +108,9 @@ describe("Multi-cluster onboarding workflow", () => {
 
     await waitFor(() => {
       expect(
-        screen.getByText("kde_test_one_time_token_123456")
-      ).toBeInTheDocument();
+        screen.getAllByText(/kde_test_one_time_token_123456/).length
+      ).toBeGreaterThanOrEqual(1);
+      expect(screen.getByRole("button", { name: /copy connect command/i })).toBeInTheDocument();
     });
   });
 });

@@ -14,6 +14,18 @@ export interface TokenResponse {
   token_type: string;
 }
 
+export interface SetupStatusResponse {
+  has_users: boolean;
+  allow_self_registration: boolean;
+  admin_code_configured: boolean;
+}
+
+export interface PublicRegisterResponse {
+  access_token: string;
+  token_type: string;
+  user: User;
+}
+
 export interface HealthResponse {
   status: string;
   application: string;
@@ -436,4 +448,99 @@ export interface GitOpsApplicationsResponse {
   total: number;
   applications: GitOpsApplication[];
   stale?: boolean;
+}
+
+export interface AIStatusResponse {
+  enabled: boolean;
+  mode: "sklearn-ml" | "sklearn-ml+llm" | "disabled";
+  provider: string;
+  llm_configured: boolean;
+  model?: string | null;
+  ml_models: string[];
+}
+
+export interface AIConfigUpdatePayload {
+  provider: "auto" | "gemini" | "groq" | "openai" | "ollama";
+  model: string;
+  api_base_url?: string | null;
+  api_key?: string | null;
+}
+
+export interface AIAnomalyReport {
+  model: string;
+  sample_count: number;
+  anomaly_detected: boolean;
+  anomaly_score: number;
+  summary: string;
+}
+
+export interface AIFinding {
+  severity: "critical" | "warning" | "info";
+  category: string;
+  title: string;
+  evidence: string;
+  recommendation: string;
+  target_route?: string | null;
+}
+
+export interface AIClusterInsightsResponse {
+  cluster_scope: string;
+  health_score: number;
+  engine_mode: "sklearn-ml" | "sklearn-ml+llm";
+  summary: string;
+  stats: {
+    nodes_total: number;
+    nodes_ready: number;
+    deployments_total: number;
+    deployments_healthy: number;
+    pods_total: number;
+    pods_running: number;
+    pods_unhealthy: number;
+    warning_events: number;
+  };
+  anomaly: AIAnomalyReport;
+  findings: AIFinding[];
+}
+
+export interface AIAskResponse {
+  question: string;
+  engine_mode: "sklearn-ml" | "sklearn-ml+llm";
+  detected_intent: string;
+  intent_confidence: number;
+  answer: string;
+  health_score: number;
+  related_findings: AIFinding[];
+  suggested_actions: Array<{ label: string; route: string }>;
+}
+
+export interface AIAnalyzeResponse {
+  resource_kind: "Deployment" | "Pod";
+  resource_name: string;
+  status: string;
+  engine_mode: "sklearn-ml" | "sklearn-ml+llm";
+  ml_classification: string;
+  ml_confidence: number;
+  summary: string;
+  root_causes: string[];
+  evidence: string[];
+  recommendations: string[];
+  findings: AIFinding[];
+}
+
+export interface AIGenerateSpecResponse {
+  engine_mode: "sklearn-ml" | "sklearn-ml+llm";
+  spec: {
+    name: string;
+    image: string;
+    replicas: number;
+    port: number;
+    cpu_request: string;
+    memory_request: string;
+    cpu_limit: string;
+    memory_limit: string;
+    env: Array<{ name: string; value: string }>;
+    create_service: boolean;
+    run_as_non_root: boolean;
+  };
+  rationale: string[];
 }

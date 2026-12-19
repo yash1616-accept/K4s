@@ -41,6 +41,15 @@ export default {
         sm: "calc(var(--radius) - 4px)",
       },
       fontFamily: {
+        display: [
+          "Bahnschrift",
+          "DIN Condensed",
+          "Segoe UI Variable Display",
+          "Inter",
+          "ui-sans-serif",
+          "system-ui",
+          "sans-serif",
+        ],
         sans: [
           "Inter",
           "ui-sans-serif",

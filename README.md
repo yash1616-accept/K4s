@@ -41,6 +41,7 @@ See [manual/QUICKSTART.md](./manual/QUICKSTART.md) and [manual/SETUP_AND_DEPLOYM
 | :--- | :--- |
 | `backend/` | FastAPI control plane, SQLAlchemy models, Alembic migrations, provider routing, pytest suite |
 | `frontend/` | React + TypeScript + Vite dashboard, Vitest suite, Nginx same-origin `/api` gateway |
+| `landing/` | Standalone static Monument-themed landing portal (GitHub, maintainers, docs & console links) |
 | `agent/` | Lightweight Python Kubernetes agent with strict allowlist executor and pytest suite |
 | `infrastructure/helm/` | Independent `kubedeploy-platform` and `kubedeploy-agent` Helm charts |
 | `infrastructure/kubernetes/` | Platform manifests, `workloads` quotas, demo workload, and optional HPA/Argo CD examples |

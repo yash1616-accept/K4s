@@ -190,12 +190,23 @@ def _collect_direct_quota(namespace: str) -> dict[str, Any] | None:
     }
 
 
+from urllib.parse import urlparse
+
+
 def _probe_prometheus() -> dict[str, Any]:
     if not settings.prometheus_url:
         return {"configured": False, "reachable": False, "targets_up": None}
+    parsed = urlparse(settings.prometheus_url)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        return {"configured": True, "reachable": False, "targets_up": None}
     try:
         url = f"{settings.prometheus_url.rstrip('/')}/api/v1/query"
-        resp = httpx.get(url, params={"query": "sum(up)"}, timeout=2.5)
+        resp = httpx.get(
+            url,
+            params={"query": "sum(up)"},
+            timeout=2.5,
+            follow_redirects=False,
+        )
         resp.raise_for_status()
         payload = resp.json()
         result = payload.get("data", {}).get("result", [])

@@ -1,7 +1,8 @@
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user, require_roles
+from app.core.workload_policy import validate_k8s_name
 from app.db.session import get_db
 from app.models.user import User
 
@@ -42,6 +43,10 @@ def get_pod_details(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
+    try:
+        name = validate_k8s_name(name, "Pod name")
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     if cluster_id is not None:
         return provide_pod(db, name, cluster_id, user)
     return get_pod(name)
@@ -68,6 +73,10 @@ def read_pod_logs(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
+    try:
+        name = validate_k8s_name(name, "Pod name")
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
     if cluster_id is not None:
         return provide_pod_logs(
             db=db,

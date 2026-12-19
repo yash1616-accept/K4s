@@ -10,6 +10,7 @@ import { LoginPage } from "@/pages/LoginPage";
 import { OverviewPage } from "@/pages/OverviewPage";
 import { ClusterPage } from "@/pages/ClusterPage";
 import { ApplicationsPage } from "@/pages/ApplicationsPage";
+import { AssistantPage } from "@/pages/AssistantPage";
 import { ApplicationDetailPage } from "@/pages/ApplicationDetailPage";
 import { PodsPage } from "@/pages/PodsPage";
 import { PodDetailPage } from "@/pages/PodDetailPage";
@@ -39,6 +40,7 @@ export function AppRoutes() {
       <Route element={<ProtectedRoute />}>
         <Route element={<AppShell />}>
           <Route path="/" element={<OverviewPage />} />
+          <Route path="/assistant" element={<AssistantPage />} />
           <Route path="/cluster" element={<ClusterPage />} />
           <Route path="/applications" element={<ApplicationsPage />} />
           <Route path="/applications/:name" element={<ApplicationDetailPage />} />

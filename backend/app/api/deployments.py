@@ -1,9 +1,10 @@
 import logging
 
-from fastapi import APIRouter, Depends, Header, Query
+from fastapi import APIRouter, Depends, Header, HTTPException, Query
 from sqlalchemy.orm import Session
 
 from app.core.dependencies import get_current_user, require_roles
+from app.core.workload_policy import validate_k8s_name
 from app.db.session import get_db
 from app.models.user import User
 from app.schemas.deployment import (
@@ -38,6 +39,13 @@ router = APIRouter(
     tags=["Deployments"],
     dependencies=[Depends(get_current_user)],
 )
+
+
+def _valid_name(name: str) -> str:
+    try:
+        return validate_k8s_name(name, "Deployment name")
+    except ValueError as exc:
+        raise HTTPException(status_code=422, detail=str(exc)) from exc
 
 
 def _record_audit(
@@ -119,6 +127,7 @@ def get_deployment_details(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
+    name = _valid_name(name)
     if cluster_id is not None:
         return provide_deployment(db, name, cluster_id, user)
     return get_deployment(name)
@@ -131,6 +140,7 @@ def get_deployment_revisions(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
+    name = _valid_name(name)
     return provide_deployment_revisions(db, name, cluster_id, user)
 
 
@@ -141,6 +151,7 @@ def get_deployment_health_diagnostics(
     db: Session = Depends(get_db),
     user: User = Depends(get_current_user),
 ):
+    name = _valid_name(name)
     return provide_deployment_diagnostics(db, name, cluster_id, user)
 
 
@@ -153,6 +164,7 @@ def update_existing_application(
     db: Session = Depends(get_db),
     user: User = Depends(require_roles("admin", "developer")),
 ):
+    name = _valid_name(name)
     try:
         result = provide_update_application(
             db=db,
@@ -188,6 +200,7 @@ def scale_application(
     db: Session = Depends(get_db),
     user: User = Depends(require_roles("admin", "developer")),
 ):
+    name = _valid_name(name)
     try:
         if cluster_id is not None:
             result = provide_scale_deployment(
@@ -225,6 +238,7 @@ def restart_existing_application(
     db: Session = Depends(get_db),
     user: User = Depends(require_roles("admin", "developer")),
 ):
+    name = _valid_name(name)
     try:
         result = provide_restart_application(
             db=db,
@@ -254,6 +268,7 @@ def rollback_existing_application(
     db: Session = Depends(get_db),
     user: User = Depends(require_roles("admin", "developer")),
 ):
+    name = _valid_name(name)
     revision = request.revision if request else None
     try:
         result = provide_rollback_application(
@@ -291,6 +306,7 @@ def delete_existing_application(
     db: Session = Depends(get_db),
     user: User = Depends(require_roles("admin", "developer")),
 ):
+    name = _valid_name(name)
     try:
         result = provide_delete_application(
             db=db,

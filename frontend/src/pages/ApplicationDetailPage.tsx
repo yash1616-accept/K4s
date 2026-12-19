@@ -12,10 +12,12 @@ import {
   RotateCcw,
   ShieldAlert,
   SlidersHorizontal,
+  Sparkles,
   Stethoscope,
   Trash2,
 } from "lucide-react";
 import {
+  analyzeAiDeploymentRequest,
   deleteApplicationRequest,
   fetchDeployment,
   fetchDeploymentDiagnostics,
@@ -78,6 +80,21 @@ export function ApplicationDetailPage() {
   const [editMemReq, setEditMemReq] = React.useState("64Mi");
   const [editCpuLim, setEditCpuLim] = React.useState("250m");
   const [editMemLim, setEditMemLim] = React.useState("256Mi");
+  const [aiAnalysis, setAiAnalysis] = React.useState<
+    import("@/types/api").AIAnalyzeResponse | null
+  >(null);
+
+  const aiAnalyzeMutation = useMutation({
+    mutationFn: () => analyzeAiDeploymentRequest(name, selectedClusterId),
+    onSuccess: (res) => setAiAnalysis(res),
+    onError: (err) => {
+      toast({
+        title: "AI analysis failed",
+        description: extractApiError(err, "Unable to analyze deployment"),
+        variant: "error",
+      });
+    },
+  });
 
   const deploymentQuery = useQuery({
     queryKey: ["deployment", name, selectedClusterId],
@@ -533,13 +550,44 @@ export function ApplicationDetailPage() {
       {/* Health Diagnostics & Revision History */}
       <div className="grid gap-6 lg:grid-cols-2">
         <Card>
-          <CardHeader>
+          <CardHeader className="flex flex-row items-center justify-between space-y-0">
             <CardTitle className="flex items-center gap-2 text-sm">
               <Stethoscope className="h-4 w-4 text-primary" />
               Health Diagnostics
             </CardTitle>
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => aiAnalyzeMutation.mutate()}
+              disabled={aiAnalyzeMutation.isPending}
+              className="h-7 gap-1 text-xs"
+            >
+              <Sparkles className="h-3 w-3 text-primary" />
+              {aiAnalyzeMutation.isPending ? "Analyzing..." : "AI Diagnose"}
+            </Button>
           </CardHeader>
           <CardContent className="space-y-2.5 text-xs">
+            {aiAnalysis && (
+              <div className="rounded-lg border border-primary/35 bg-primary/8 p-3 space-y-1.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <span className="font-mono text-[11px] font-semibold uppercase text-primary">
+                    ML &amp; AI Triage ({aiAnalysis.engine_mode})
+                  </span>
+                  <Badge variant="secondary" className="font-mono text-[10px]">
+                    {aiAnalysis.ml_classification} (
+                    {Math.round(aiAnalysis.ml_confidence * 100)}%)
+                  </Badge>
+                </div>
+                <p className="text-foreground">{aiAnalysis.summary}</p>
+                {aiAnalysis.recommendations.length > 0 && (
+                  <p className="text-muted-foreground">
+                    <span className="font-mono text-primary">Next:</span>{" "}
+                    {aiAnalysis.recommendations[0]}
+                  </p>
+                )}
+              </div>
+            )}
             {findings.length === 0 ? (
               <p className="py-4 text-center text-muted-foreground">
                 Loading diagnostics...

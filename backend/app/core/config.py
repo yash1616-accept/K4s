@@ -50,6 +50,19 @@ class Settings(BaseSettings):
     auth_rate_limit_window_seconds: int = 60
     agent_enroll_rate_limit_max_attempts: int = 10
     agent_enroll_rate_limit_window_seconds: int = 60
+    allow_self_registration: bool = True
+    admin_registration_code: str = ""
+    expose_api_docs: bool = True
+    max_request_body_bytes: int = 2_097_152
+    write_rate_limit_max_requests: int = 120
+
+    # Priority 11: Real ML Engine + Multi-Provider Generative LLM Integration
+    ai_enabled: bool = True
+    ai_provider: str = "auto"
+    ai_api_base_url: str | None = None
+    ai_api_key: str = ""
+    ai_model: str = ""
+    ai_timeout_seconds: float = 15.0
 
     @property
     def allowed_image_registry_list(self) -> list[str]:

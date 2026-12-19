@@ -4,51 +4,181 @@
 
 @layer base {
   :root {
-    --background: 210 20% 98%;
-    --foreground: 222 47% 11%;
-    --card: 0 0% 100%;
-    --card-foreground: 222 47% 11%;
-    --primary: 217 91% 50%;
+    --background: 30 33% 96%;
+    --foreground: 350 38% 10%;
+    --card: 30 25% 99%;
+    --card-foreground: 350 38% 10%;
+    --primary: 13 90% 52%;
     --primary-foreground: 0 0% 100%;
-    --secondary: 214 32% 94%;
-    --secondary-foreground: 222 47% 11%;
-    --muted: 214 32% 94%;
-    --muted-foreground: 215 16% 45%;
-    --accent: 214 32% 94%;
-    --accent-foreground: 222 47% 11%;
-    --destructive: 0 84% 55%;
+    --secondary: 24 24% 91%;
+    --secondary-foreground: 350 38% 12%;
+    --muted: 24 20% 92%;
+    --muted-foreground: 350 12% 42%;
+    --accent: 20 26% 90%;
+    --accent-foreground: 350 38% 12%;
+    --destructive: 0 84% 50%;
     --destructive-foreground: 0 0% 100%;
-    --border: 214 25% 88%;
-    --input: 214 25% 88%;
-    --ring: 217 91% 50%;
-    --radius: 0.5rem;
+    --border: 24 18% 86%;
+    --input: 24 18% 84%;
+    --ring: 13 90% 52%;
+    --radius: 0.65rem;
   }
 
   .dark {
-    --background: 222 47% 6%;
-    --foreground: 210 40% 96%;
-    --card: 222 42% 9%;
-    --card-foreground: 210 40% 96%;
-    --primary: 217 91% 60%;
-    --primary-foreground: 222 47% 8%;
-    --secondary: 220 26% 14%;
-    --secondary-foreground: 210 40% 96%;
-    --muted: 220 26% 14%;
-    --muted-foreground: 215 20% 62%;
-    --accent: 220 26% 15%;
-    --accent-foreground: 210 40% 96%;
-    --destructive: 0 72% 51%;
+    --background: 350 38% 4%;
+    --foreground: 30 35% 95%;
+    --card: 350 30% 7%;
+    --card-foreground: 30 35% 95%;
+    --primary: 13 94% 59%;
+    --primary-foreground: 0 0% 100%;
+    --secondary: 352 44% 13%;
+    --secondary-foreground: 30 35% 95%;
+    --muted: 350 24% 12%;
+    --muted-foreground: 20 14% 64%;
+    --accent: 352 38% 15%;
+    --accent-foreground: 30 35% 95%;
+    --destructive: 0 74% 52%;
     --destructive-foreground: 0 0% 100%;
-    --border: 220 24% 17%;
-    --input: 220 24% 17%;
-    --ring: 217 91% 60%;
+    --border: 352 24% 17%;
+    --input: 352 24% 20%;
+    --ring: 13 94% 59%;
   }
 
   * {
     @apply border-border;
   }
 
+  html {
+    scroll-behavior: smooth;
+  }
+
   body {
-    @apply bg-background text-foreground antialiased font-sans;
+    @apply bg-background text-foreground antialiased font-sans selection:bg-primary/25 selection:text-foreground;
+  }
+}
+
+/* Monument Obsidian & Ember architectural surfaces + futuristic HUD micro-motion */
+.bg-dot-grid {
+  background-image:
+    linear-gradient(to right, hsl(var(--border) / 0.45) 1px, transparent 1px),
+    linear-gradient(to bottom, hsl(var(--border) / 0.45) 1px, transparent 1px);
+  background-size: 42px 42px;
+}
+
+.bg-monument-radial {
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -10%, rgba(248, 94, 52, 0.16), transparent),
+    radial-gradient(circle at 85% 30%, rgba(118, 0, 0, 0.28), transparent 55%);
+}
+
+.monument-facet {
+  clip-path: polygon(0 0, 100% 0, 96% 100%, 0 100%);
+}
+
+.monument-slash {
+  clip-path: polygon(3% 0, 100% 0, 97% 100%, 0 100%);
+}
+
+.monument-diagonal-band {
+  clip-path: polygon(0 6%, 100% 0%, 100% 94%, 0 100%);
+}
+
+.aurora-blob {
+  position: absolute;
+  border-radius: 9999px;
+  filter: blur(95px);
+  opacity: 0.42;
+  animation: aurora-drift 18s ease-in-out infinite alternate;
+}
+
+.aurora-blob-1 {
+  top: -14%;
+  left: -10%;
+  height: 480px;
+  width: 480px;
+  background: radial-gradient(circle, rgba(248, 94, 52, 0.38), transparent 70%);
+}
+
+.aurora-blob-2 {
+  right: -10%;
+  bottom: -16%;
+  height: 520px;
+  width: 520px;
+  background: radial-gradient(circle, rgba(118, 0, 0, 0.58), transparent 70%);
+  animation-delay: -6s;
+}
+
+.shiny-text {
+  background-image: linear-gradient(
+    115deg,
+    hsl(var(--foreground)) 22%,
+    hsl(var(--primary)) 48%,
+    hsl(var(--foreground)) 74%
+  );
+  background-size: 220% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  animation: shine-sweep 5.5s linear infinite;
+}
+
+.animate-blur-fade {
+  animation: blur-fade-in 0.42s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.animate-scan-pulse {
+  animation: scan-pulse 3.4s ease-in-out infinite;
+}
+
+@keyframes aurora-drift {
+  0% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  100% {
+    transform: translate3d(36px, 24px, 0) scale(1.09);
+  }
+}
+
+@keyframes shine-sweep {
+  0% {
+    background-position: 200% center;
+  }
+  100% {
+    background-position: -200% center;
+  }
+}
+
+@keyframes blur-fade-in {
+  0% {
+    opacity: 0;
+    filter: blur(6px);
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    filter: blur(0);
+    transform: translateY(0);
+  }
+}
+
+@keyframes scan-pulse {
+  0%,
+  100% {
+    opacity: 0.45;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  .aurora-blob,
+  .shiny-text,
+  .animate-blur-fade,
+  .animate-scan-pulse {
+    animation: none !important;
   }
 }

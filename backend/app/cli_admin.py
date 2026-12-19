@@ -12,8 +12,8 @@ from app.models.user import User
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Initialize first KubeDeploy admin user")
-    parser.add_argument("--username", default=os.getenv("ADMIN_USERNAME", "admin"))
-    parser.add_argument("--email", default=os.getenv("ADMIN_EMAIL", "admin@kubedeploy.local"))
+    parser.add_argument("--username", default=os.getenv("ADMIN_USERNAME", ""))
+    parser.add_argument("--email", default=os.getenv("ADMIN_EMAIL", ""))
     parser.add_argument("--password", default=os.getenv("ADMIN_PASSWORD", ""))
     parser.add_argument(
         "--if-empty",
@@ -29,6 +29,8 @@ def main() -> None:
             print(f"SKIP: {total} user(s) already exist")
             return
 
+        if not args.username or not args.email:
+            raise SystemExit("Provide --username and --email")
         if len(args.password) < 12:
             raise SystemExit("Admin password must be at least 12 characters")
 

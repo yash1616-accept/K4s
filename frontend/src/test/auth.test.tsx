@@ -17,6 +17,12 @@ vi.mock("@/api/endpoints", async () => {
   return {
     ...actual,
     loginRequest: vi.fn(),
+    fetchSetupStatus: vi.fn().mockResolvedValue({
+      has_users: true,
+      allow_self_registration: true,
+      admin_code_configured: true,
+    }),
+    registerPublicRequest: vi.fn(),
     fetchCurrentUser: vi.fn(),
     fetchNodes: vi.fn().mockResolvedValue({ total: 2, ready: 2, nodes: [] }),
     fetchDeployments: vi.fn().mockResolvedValue({ total: 0, deployments: [] }),
@@ -103,5 +109,56 @@ describe("Authentication & RBAC workflows", () => {
     renderApp(["/users"]);
 
     expect(await screen.findByText(/access restricted/i)).toBeInTheDocument();
+  });
+
+  it("supports switching to Register tab for admin and other users", async () => {
+    const user = userEvent.setup();
+    vi.mocked(endpoints.registerPublicRequest).mockResolvedValueOnce({
+      access_token: "reg-token",
+      token_type: "bearer",
+      user: {
+        id: 10,
+        username: "orgadmin",
+        email: "orgadmin@example.com",
+        role: "admin",
+        is_active: true,
+      },
+    });
+
+    renderApp(["/login"]);
+
+    await user.click(screen.getByRole("tab", { name: /register/i }));
+    await user.type(screen.getByLabelText(/^username$/i), "orgadmin");
+    await user.selectOptions(screen.getByLabelText(/account role/i), "admin");
+    await user.type(screen.getByLabelText(/email/i), "orgadmin@example.com");
+    await user.type(screen.getByLabelText(/password \(min 12 chars\)/i), "StrongOrgPass123!");
+    await user.type(screen.getByLabelText(/admin invite code/i), "ORG-CODE");
+    await user.click(screen.getByRole("button", { name: /create account/i }));
+
+    await waitFor(() => {
+      expect(endpoints.registerPublicRequest).toHaveBeenCalledWith({
+        username: "orgadmin",
+        email: "orgadmin@example.com",
+        password: "StrongOrgPass123!",
+        role: "admin",
+        admin_code: "ORG-CODE",
+      });
+      expect(getAccessToken()).toBe("reg-token");
+    });
+  });
+
+  it("restores authenticated session across page refresh via HttpOnly cookie hint", async () => {
+    window.localStorage.setItem("kd_session_active", "1");
+    vi.mocked(endpoints.fetchCurrentUser).mockResolvedValueOnce({
+      id: 2,
+      username: "viewer1",
+      email: "viewer1@example.com",
+      role: "viewer",
+      is_active: true,
+    });
+
+    renderApp(["/"]);
+
+    expect(await screen.findByText(/cluster health summary/i)).toBeInTheDocument();
   });
 });

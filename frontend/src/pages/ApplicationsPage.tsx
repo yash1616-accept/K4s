@@ -8,10 +8,12 @@ import {
   RefreshCw,
   Search,
   SlidersHorizontal,
+  Sparkles,
 } from "lucide-react";
 import {
   createApplicationRequest,
   fetchDeployments,
+  generateAiAppSpecRequest,
   scaleDeploymentRequest,
 } from "@/api/endpoints";
 import { useAuth } from "@/context/AuthContext";
@@ -77,6 +79,36 @@ export function ApplicationsPage() {
   const [envText, setEnvText] = React.useState("");
   const [createService, setCreateService] = React.useState(true);
   const [runAsNonRoot, setRunAsNonRoot] = React.useState(true);
+  const [aiDraftPrompt, setAiDraftPrompt] = React.useState("");
+
+  const aiDraftMutation = useMutation({
+    mutationFn: (prompt: string) => generateAiAppSpecRequest(prompt),
+    onSuccess: (res) => {
+      const s = res.spec;
+      setAppName(s.name);
+      setAppImage(s.image);
+      setAppReplicas(s.replicas);
+      setAppPort(s.port);
+      setCpuReq(s.cpu_request);
+      setMemReq(s.memory_request);
+      setCpuLim(s.cpu_limit);
+      setMemLim(s.memory_limit);
+      setCreateService(s.create_service);
+      setRunAsNonRoot(s.run_as_non_root);
+      toast({
+        title: "AI drafted workload spec",
+        description: res.rationale[0] ?? "Review values below before deploying.",
+        variant: "success",
+      });
+    },
+    onError: (err) => {
+      toast({
+        title: "AI draft failed",
+        description: extractApiError(err, "Unable to draft spec"),
+        variant: "error",
+      });
+    },
+  });
 
   const deploymentsQuery = useQuery({
     queryKey: ["deployments", selectedClusterId],
@@ -416,6 +448,32 @@ export function ApplicationsPage() {
             </DialogDescription>
           </DialogHeader>
           <div className="grid gap-3 py-2 text-xs">
+            <div className="rounded-lg border border-primary/35 bg-primary/5 p-2.5 space-y-2">
+              <div className="flex items-center gap-1.5 font-mono text-[11px] font-semibold text-primary">
+                <Sparkles className="h-3.5 w-3.5" />
+                AI Spec Assistant (Optional)
+              </div>
+              <div className="flex gap-2">
+                <Input
+                  aria-label="Describe app for AI draft"
+                  value={aiDraftPrompt}
+                  onChange={(e) => setAiDraftPrompt(e.target.value)}
+                  placeholder="e.g. 3 replicas python api named orders-api on port 8000"
+                  className="h-8 text-xs"
+                />
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={aiDraftMutation.isPending || aiDraftPrompt.trim().length < 4}
+                  onClick={() => aiDraftMutation.mutate(aiDraftPrompt.trim())}
+                  className="h-8 shrink-0"
+                >
+                  {aiDraftMutation.isPending ? "Drafting..." : "AI Draft"}
+                </Button>
+              </div>
+            </div>
+
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="space-y-1">
                 <Label htmlFor="deploy-name">Application Name</Label>

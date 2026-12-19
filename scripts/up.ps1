@@ -1,7 +1,7 @@
 param(
     [switch]$Lan,
-    [string]$AdminUsername = "yash0007",
-    [string]$AdminEmail = "admin@kubedeploy.local",
+    [string]$AdminUsername = "",
+    [string]$AdminEmail = "",
     [string]$AdminPassword = ""
 )
 
@@ -54,16 +54,12 @@ Set-Location $BackendDir
 
 # 4. Ensure at least one admin user exists
 $userCount = & "$BackendDir\.venv\Scripts\python.exe" -c "from sqlalchemy import func, select; from app.db.session import SessionLocal; from app.models.user import User; db = SessionLocal(); print(db.scalar(select(func.count()).select_from(User)) or 0); db.close()"
-if ([int]$userCount -eq 0) {
-    if (-not $AdminPassword) {
-        $AdminPassword = "KubeDeploy_" + (New-RandomHex 6)
-        Write-Host "[4/5] No users found. Created initial admin account:" -ForegroundColor Yellow
-        Write-Host "      Username: $AdminUsername" -ForegroundColor Yellow
-        Write-Host "      Password: $AdminPassword" -ForegroundColor Yellow
-    } else {
-        Write-Host "[4/5] Creating initial admin '$AdminUsername'..." -ForegroundColor Cyan
-    }
-    & "$BackendDir\.venv\Scripts\python.exe" (Join-Path $PSScriptRoot "create_admin.py") --username $AdminUsername --email $AdminEmail --password $AdminPassword
+if ([int]$userCount -eq 0 -and $AdminUsername -and $AdminPassword) {
+    $resolvedEmail = if ($AdminEmail) { $AdminEmail } else { "$AdminUsername@kubedeploy.local" }
+    Write-Host "[4/5] Creating admin '$AdminUsername'..." -ForegroundColor Cyan
+    & "$BackendDir\.venv\Scripts\python.exe" (Join-Path $PSScriptRoot "create_admin.py") --username $AdminUsername --email $resolvedEmail --password $AdminPassword
+} elseif ([int]$userCount -eq 0) {
+    Write-Host "[4/5] No default users created. Open the UI Register tab to create your first Admin account." -ForegroundColor Yellow
 } else {
     Write-Host "[4/5] Database user check OK ($userCount user(s) found)." -ForegroundColor Cyan
 }

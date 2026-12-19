@@ -48,14 +48,14 @@ def ensure_admin(username: str, email: str, password: str) -> None:
 
 def main() -> None:
     parser = argparse.ArgumentParser(description="Create initial KubeDeploy admin user")
-    parser.add_argument("--username", default=os.getenv("ADMIN_USERNAME", "admin"))
-    parser.add_argument("--email", default=os.getenv("ADMIN_EMAIL", "admin@kubedeploy.local"))
-    parser.add_argument("--password", default=os.getenv("ADMIN_PASSWORD"))
+    parser.add_argument("--username", default=os.getenv("ADMIN_USERNAME", ""))
+    parser.add_argument("--email", default=os.getenv("ADMIN_EMAIL", ""))
+    parser.add_argument("--password", default=os.getenv("ADMIN_PASSWORD", ""))
     args = parser.parse_args()
 
-    if not args.password:
+    if not args.username or not args.email or not args.password:
         raise SystemExit(
-            "Provide --password or set ADMIN_PASSWORD (min 12 characters)."
+            "Provide --username, --email, and --password (min 12 characters)."
         )
 
     ensure_admin(args.username, args.email, args.password)

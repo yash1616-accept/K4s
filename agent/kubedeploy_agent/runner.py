@@ -1,4 +1,5 @@
 import logging
+import signal
 import time
 
 from kubedeploy_agent.client import ControlPlaneClient
@@ -78,6 +79,9 @@ def main() -> None:
         try:
             run_once(cfg, cp, core_api, apps_api)
             backoff = cfg.poll_interval_seconds
+        except KeyboardInterrupt:
+            logger.info("Agent stopped cleanly by user.")
+            return
         except Exception as exc:
             logger.warning("Control plane sync error (%s); retrying in %ss", exc, backoff)
             time.sleep(backoff)
@@ -86,5 +90,13 @@ def main() -> None:
         time.sleep(cfg.poll_interval_seconds)
 
 
+def _handle_sigterm(_signum, _frame) -> None:
+    raise KeyboardInterrupt
+
+
 if __name__ == "__main__":
-    main()
+    signal.signal(signal.SIGTERM, _handle_sigterm)
+    try:
+        main()
+    except KeyboardInterrupt:
+        logger.info("Agent stopped cleanly.")

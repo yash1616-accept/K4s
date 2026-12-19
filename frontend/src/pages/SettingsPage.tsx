@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
-import { Moon, Server, Settings as SettingsIcon, Sun, User as UserIcon } from "lucide-react";
+import { Moon, Server, Settings as SettingsIcon, ShieldCheck, Sun, User as UserIcon } from "lucide-react";
 import { fetchClusterInfo, fetchHealth } from "@/api/endpoints";
 import { useAuth } from "@/context/AuthContext";
 import { useTheme } from "@/context/ThemeContext";
@@ -126,6 +126,34 @@ export function SettingsPage() {
                 {clusterInfoQuery.data?.namespace ?? "workloads"}
               </p>
             </div>
+          </CardContent>
+        </Card>
+
+        {/* OWASP Security Posture */}
+        <Card className="md:col-span-2">
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2 text-sm">
+              <ShieldCheck className="h-4 w-4 text-primary" />
+              OWASP Security Baseline
+            </CardTitle>
+            <CardDescription>
+              Active authentication, transport, and Kubernetes isolation safeguards
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="grid gap-3 text-xs sm:grid-cols-2 lg:grid-cols-3">
+            {[
+              ["Argon2id + Strong Passwords", "12+ chars with mixed case & numbers"],
+              ["HttpOnly SameSite=Lax Cookie", "Session persists across refresh without Web Storage JWTs"],
+              ["CSRF Origin Validation", "State-changing cookie requests verify same-origin"],
+              ["Rate Limiting & Payload Caps", "Sliding-window throttling on login, enrollment & writes"],
+              ["CSP & Security Headers", "nosniff, DENY/SAMEORIGIN, COOP, CORP, Referrer-Policy"],
+              ["K8s Guardrails & RBAC", "Scoped workloads Role, ResourceQuota & GitOps/HPA locks"],
+            ].map(([title, desc]) => (
+              <div key={title} className="rounded-md border bg-muted/25 p-3">
+                <p className="font-semibold text-foreground">{title}</p>
+                <p className="mt-1 text-muted-foreground">{desc}</p>
+              </div>
+            ))}
           </CardContent>
         </Card>
       </div>

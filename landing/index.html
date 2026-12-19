@@ -1,0 +1,416 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>KubeDeploy — Open-Source Kubernetes Control Plane & Docs</title>
+    <meta
+      name="description"
+      content="Open-source, self-hosted Kubernetes Internal Developer Platform documentation, architecture explorer, and GitHub navigation portal."
+    />
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body class="monument-backdrop">
+    <!-- Slim Vertical Left Section Index -->
+    <aside class="side-rail" aria-label="Section index">
+      <a href="#hero"><span class="dot"></span>01</a>
+      <a href="#showcase"><span class="dot"></span>02</a>
+      <a href="#docs"><span class="dot"></span>03</a>
+      <a href="#github"><span class="dot"></span>04</a>
+    </aside>
+
+    <!-- Sticky Futuristic HUD Header -->
+    <header class="hud-header">
+      <div class="container hud-inner">
+        <a href="#hero" class="brand">
+          <div class="brand-mark monument-facet">KD</div>
+          <div>
+            <div id="brand-title" class="brand-title">KubeDeploy</div>
+            <div id="brand-sub" class="brand-sub">
+              Open-Source Self-Hosted Kubernetes Control Plane
+            </div>
+          </div>
+        </a>
+
+        <nav class="hud-nav" aria-label="Primary navigation">
+          <a href="#hero">01 Overview</a>
+          <a href="#showcase">02 Capabilities</a>
+          <a href="#docs">03 Docs &amp; Repo</a>
+          <a href="#github">04 GitHub</a>
+        </nav>
+
+        <div class="hud-actions">
+          <button
+            id="btn-theme-toggle"
+            type="button"
+            class="btn btn-icon"
+            aria-label="Toggle color theme"
+          >
+            LIGHT
+          </button>
+          <a href="#docs" class="btn">Docs</a>
+          <a
+            id="btn-github-nav"
+            href="https://github.com/yash1616-accept/K4s"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-primary"
+          >
+            GitHub →
+          </a>
+        </div>
+      </div>
+    </header>
+
+    <!-- 01 HERO -->
+    <section id="hero" class="hero">
+      <div class="container hero-grid">
+        <div>
+          <div class="telemetry-row">
+            <span class="pill">
+              <span class="pill-dot emerald"></span>OPEN SOURCE ·
+              <span id="meta-license">Apache-2.0</span>
+            </span>
+            <span class="pill"><span class="pill-dot"></span>SELF-HOSTED TOOLKIT</span>
+            <span class="pill" id="meta-version">v1.0.0</span>
+          </div>
+
+          <p class="eyebrow">// OPEN-SOURCE KUBERNETES INTERNAL DEVELOPER PLATFORM</p>
+          <h1 class="hero-title">
+            SELF-HOSTED
+            <span class="accent">MONUMENTAL</span>
+            KUBERNETES.
+          </h1>
+          <p class="hero-desc">
+            KubeDeploy is a free, open-source control plane you run on your own
+            infrastructure—delivering workload lifecycle management, pod logs,
+            Prometheus telemetry, GitOps guardrails, and outbound cluster agents
+            without exposing kubeconfigs or relying on hosted SaaS backends.
+          </p>
+
+          <div class="hero-cta">
+            <a
+              id="btn-github-hero"
+              href="https://github.com/yash1616-accept/K4s"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-primary btn-lg monument-facet"
+            >
+              Browse on GitHub →
+            </a>
+            <a href="#docs" class="btn btn-lg">Read Documentation</a>
+          </div>
+
+          <div class="hero-stats">
+            <div>
+              <div class="stat-label">Deployment Model</div>
+              <div class="stat-value">SELF-HOST</div>
+            </div>
+            <div>
+              <div class="stat-label">Cluster Agent</div>
+              <div class="stat-value" style="color: var(--ember)">OUTBOUND</div>
+            </div>
+            <div>
+              <div class="stat-label">Open Source</div>
+              <div class="stat-value">APACHE 2</div>
+            </div>
+          </div>
+        </div>
+
+        <div>
+          <div class="card preview-card">
+            <div class="preview-top">
+              <span>TOOL BLUEPRINT // SELF-HOSTED ENGINE</span>
+              <span class="badge-ok">OPEN SOURCE</span>
+            </div>
+
+            <div class="slash-banner monument-slash">
+              <div
+                class="font-mono"
+                style="font-size: 10px; letter-spacing: 0.2em; color: var(--ember)"
+              >
+                RUN ON YOUR OWN INFRASTRUCTURE
+              </div>
+              <div
+                class="font-display"
+                style="font-size: 21px; font-weight: 800; text-transform: uppercase; margin-top: 4px"
+              >
+                ZERO SAAS · ZERO KUBECONFIG LEAKS
+              </div>
+              <div class="font-mono" style="font-size: 11px; opacity: 0.82; margin-top: 4px">
+                FastAPI · PostgreSQL 16 · React · Kind · Helm Charts
+              </div>
+            </div>
+
+            <div class="mini-grid">
+              <div class="mini-tile">
+                <span class="font-mono" style="text-transform: uppercase">Workloads</span>
+                <strong>SCALE &amp; ROLLBACK</strong>
+                <span>Revisions, restarts &amp; logs</span>
+              </div>
+              <div class="mini-tile">
+                <span class="font-mono" style="text-transform: uppercase">Agent Mesh</span>
+                <strong>KDE_TOKEN</strong>
+                <span>15-min one-time enroll</span>
+              </div>
+              <div class="mini-tile">
+                <span class="font-mono" style="text-transform: uppercase">Observability</span>
+                <strong>PROMETHEUS</strong>
+                <span>CPU, RAM &amp; /metrics</span>
+              </div>
+              <div class="mini-tile">
+                <span class="font-mono" style="text-transform: uppercase">Hardening</span>
+                <strong>OWASP A01–A10</strong>
+                <span>Argon2, CSRF &amp; audit logs</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 02 CAPABILITIES SHOWCASE -->
+    <section id="showcase" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">02 // ARCHITECTURE &amp; CAPABILITIES</p>
+            <h2 class="section-title">How KubeDeploy Works</h2>
+          </div>
+          <p style="max-width: 440px; margin: 0; font-size: 14px; color: var(--fg-muted)">
+            Explore each subsystem of the open-source platform—from workload safety
+            guardrails to outbound multi-cluster agents and observability.
+          </p>
+        </div>
+
+        <div class="topology-grid">
+          <div id="showcase-list" class="topo-list"></div>
+          <div id="showcase-detail" class="card topo-detail"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 03 INTERACTIVE DOCS EXPLORER & REPOSITORY NAVIGATOR -->
+    <section id="docs" class="section">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">03 // DOCUMENTATION &amp; REPOSITORY MAP</p>
+            <h2 class="section-title">Docs Explorer &amp; Source Navigation</h2>
+          </div>
+          <p style="max-width: 450px; margin: 0; font-size: 14px; color: var(--fg-muted)">
+            Read quickstart steps, agent protocols, API routes, and Helm configs right
+            here—or jump straight to any source folder on GitHub.
+          </p>
+        </div>
+
+        <div id="docs-tabs" class="install-tabs"></div>
+        <div id="docs-panel" class="card" style="margin-bottom: 44px"></div>
+
+        <div class="section-head" style="margin-bottom: 22px">
+          <div>
+            <p class="eyebrow" style="margin-bottom: 6px">SOURCE TREE NAVIGATOR</p>
+            <h3 class="font-display" style="margin: 0; font-size: 26px; text-transform: uppercase">
+              Navigate the GitHub Repository
+            </h3>
+          </div>
+        </div>
+
+        <div id="repo-map-grid" class="cards-grid-4" style="margin-bottom: 36px"></div>
+
+        <div class="section-head" style="margin-bottom: 20px">
+          <div>
+            <p class="eyebrow" style="margin-bottom: 6px">TECHNOLOGY STACK</p>
+            <h3 class="font-display" style="margin: 0; font-size: 24px; text-transform: uppercase">
+              Core Open-Source Components
+            </h3>
+          </div>
+        </div>
+        <div id="stack-grid" class="cards-grid-3"></div>
+      </div>
+    </section>
+
+    <!-- 04 GITHUB COMMUNITY, RELEASES & LICENSE -->
+    <section id="github" class="section section-alt">
+      <div class="container">
+        <div class="section-head">
+          <div>
+            <p class="eyebrow">04 // OPEN SOURCE COMMUNITY</p>
+            <h2 class="section-title">GitHub, Contributing &amp; Releases</h2>
+          </div>
+          <div style="display: flex; gap: 10px; flex-wrap: wrap">
+            <a
+              id="link-github-repo"
+              href="https://github.com/yash1616-accept/K4s"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn btn-primary"
+            >
+              Source Code →
+            </a>
+            <a
+              id="link-github-contributing"
+              href="https://github.com/yash1616-accept/K4s/blob/main/CONTRIBUTING.md"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn"
+            >
+              Contribute
+            </a>
+            <a
+              id="link-github-pulls"
+              href="https://github.com/yash1616-accept/K4s/pulls"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn"
+            >
+              Pull Requests
+            </a>
+            <a
+              id="link-github-issues"
+              href="https://github.com/yash1616-accept/K4s/issues"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn"
+            >
+              Issues
+            </a>
+            <a
+              id="link-github-releases"
+              href="https://github.com/yash1616-accept/K4s/releases"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn"
+            >
+              Releases
+            </a>
+            <a
+              id="link-github-security"
+              href="https://github.com/yash1616-accept/K4s/blob/main/SECURITY.md"
+              target="_blank"
+              rel="noopener noreferrer"
+              class="btn"
+            >
+              Security
+            </a>
+          </div>
+        </div>
+
+        <div class="cards-grid-3">
+          <div class="card">
+            <div class="stat-label">GitHub Repository Stats</div>
+            <div
+              style="display: flex; gap: 24px; margin-top: 12px; font-family: var(--font-mono)"
+            >
+              <div>
+                <div style="font-size: 22px; font-weight: 800" id="gh-stars">—</div>
+                <div style="font-size: 11px; color: var(--fg-muted)">STARS</div>
+              </div>
+              <div>
+                <div style="font-size: 22px; font-weight: 800" id="gh-forks">—</div>
+                <div style="font-size: 11px; color: var(--fg-muted)">FORKS</div>
+              </div>
+              <div>
+                <div style="font-size: 22px; font-weight: 800" id="gh-issues">—</div>
+                <div style="font-size: 11px; color: var(--fg-muted)">ISSUES</div>
+              </div>
+            </div>
+            <p style="margin: 14px 0 0; font-size: 12px; color: var(--fg-muted)">
+              Licensed under
+              <a
+                id="link-github-license"
+                href="https://github.com/yash1616-accept/K4s/blob/main/LICENSE"
+                target="_blank"
+                rel="noopener noreferrer"
+                style="color: var(--ember)"
+              >
+                Apache License 2.0
+              </a>
+            </p>
+          </div>
+
+          <div class="card">
+            <div class="stat-label">Maintainer &amp; Community</div>
+            <h3
+              id="maintainer-name"
+              class="font-display"
+              style="margin: 10px 0 4px; font-size: 20px; text-transform: uppercase"
+            >
+              KubeDeploy Contributors
+            </h3>
+            <p id="maintainer-org" style="margin: 0 0 8px; font-size: 13px; color: var(--fg-muted)">
+              Open-Source Self-Hosted Kubernetes Tooling
+            </p>
+            <div style="display: flex; gap: 14px; flex-wrap: wrap; font-size: 12px" class="font-mono">
+              <a
+                id="link-maintainer-profile"
+                href="https://github.com/yash1616-accept"
+                target="_blank"
+                rel="noopener noreferrer"
+                style="color: var(--ember)"
+              >
+                <span id="maintainer-handle">@yash1616-accept</span> →
+              </a>
+              <a
+                id="link-maintainer-contact"
+                href="https://github.com/yash1616-accept/K4s/discussions"
+                target="_blank"
+                rel="noopener noreferrer"
+                style="color: var(--fg-muted)"
+              >
+                Discussions →
+              </a>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="stat-label">Clone Source Repository</div>
+            <div class="clone-box" style="margin-top: 12px">
+              <code id="clone-cmd">git clone https://github.com/yash1616-accept/K4s.git</code>
+              <button id="btn-copy-clone" type="button" class="btn" style="padding: 5px 10px">
+                Copy
+              </button>
+            </div>
+            <p style="margin: 10px 0 0; font-size: 12px; color: var(--fg-muted)">
+              Customize all portal links &amp; guides in <code class="font-mono">landing/site.config.js</code>.
+            </p>
+          </div>
+        </div>
+
+        <div class="cta-band monument-diagonal-band">
+          <p class="eyebrow" style="margin-bottom: 8px">OPEN-SOURCE INFRASTRUCTURE</p>
+          <h2 class="section-title" style="color: #ffffff">
+            Built Open. Self-Hosted Everywhere.
+          </h2>
+          <p
+            style="
+              max-width: 560px;
+              margin: 12px auto 24px;
+              color: rgba(255, 255, 255, 0.78);
+              font-size: 15px;
+            "
+          >
+            Star the project on GitHub, read the architecture docs, or contribute new
+            Helm charts, cluster integrations, and observability modules.
+          </p>
+          <a
+            id="btn-github-cta"
+            href="https://github.com/yash1616-accept/K4s"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="btn btn-primary btn-lg monument-facet"
+          >
+            Star KubeDeploy on GitHub →
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <footer class="footer">
+      KUBEDEPLOY · OPEN-SOURCE DOCUMENTATION &amp; GITHUB PORTAL · APACHE-2.0
+    </footer>
+
+    <script src="./site.config.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>

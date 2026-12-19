@@ -184,36 +184,35 @@ def cmd_up(args: argparse.Namespace) -> None:
     if has_kind:
         connect_backend_to_kind()
 
-    print("[4/5] Ensuring initial administrator account...")
-    password = args.admin_password or f"KubeDeploy_{secrets.token_hex(6)}"
-    generated = not bool(args.admin_password)
-    res = run(
-        [
-            "docker",
-            "compose",
-            "exec",
-            "-T",
-            "backend",
-            "python",
-            "-m",
-            "app.cli_admin",
-            "--if-empty",
-            "--username",
-            args.admin_user,
-            "--email",
-            args.admin_email,
-            "--password",
-            password,
-        ],
-        capture=True,
-        check=True,
-    )
-    output = res.stdout.strip()
-    if output:
-        print(f"      {output}")
-    if output.startswith("CREATED:") and generated:
-        print(f"      Initial Admin Username: {args.admin_user}")
-        print(f"      Initial Admin Password: {password}")
+    if args.admin_user and args.admin_password:
+        print("[4/5] Ensuring administrator account...")
+        admin_email = args.admin_email or f"{args.admin_user}@kubedeploy.local"
+        res = run(
+            [
+                "docker",
+                "compose",
+                "exec",
+                "-T",
+                "backend",
+                "python",
+                "-m",
+                "app.cli_admin",
+                "--if-empty",
+                "--username",
+                args.admin_user,
+                "--email",
+                admin_email,
+                "--password",
+                args.admin_password,
+            ],
+            capture=True,
+            check=True,
+        )
+        output = res.stdout.strip()
+        if output:
+            print(f"      {output}")
+    else:
+        print("[4/5] Skipping default admin creation (use the UI Register tab on first run).")
 
     print("[5/5] Verifying platform health...")
     healthy = wait_for_health("http://127.0.0.1:8080/api/health", timeout_seconds=60)
@@ -254,6 +253,14 @@ def cmd_status(_: argparse.Namespace) -> None:
 def cmd_connect_agent(args: argparse.Namespace) -> None:
     ensure_docker_ready()
     prepare_kubeconfig()
+    target_url = re.sub(
+        r"^(https?://)(localhost|127\.0\.0\.1)(:\d+)?",
+        r"\1host.docker.internal\3",
+        args.url.strip(),
+    )
+    if target_url != args.url.strip():
+        print(f"Adjusted Docker control-plane URL -> {target_url}")
+
     print("Building kubedeploy-agent:local...")
     run(["docker", "build", "-t", "kubedeploy-agent:local", "./agent"])
 
@@ -263,8 +270,10 @@ def cmd_connect_agent(args: argparse.Namespace) -> None:
         "--rm",
         "--name",
         "kubedeploy-agent",
+        "--add-host",
+        "host.docker.internal:host-gateway",
         "-e",
-        f"CONTROL_PLANE_URL={args.url}",
+        f"CONTROL_PLANE_URL={target_url}",
         "-e",
         f"ENROLLMENT_TOKEN={args.token}",
         "-e",
@@ -280,12 +289,14 @@ def cmd_connect_agent(args: argparse.Namespace) -> None:
     ]
     if docker_resource_exists("network", "kind"):
         docker_cmd.extend(["--network", "kind"])
-    elif sys.platform != "linux":
-        docker_cmd.extend(["--add-host", "host.docker.internal:host-gateway"])
 
     docker_cmd.append("kubedeploy-agent:local")
-    print(f"Starting agent -> {args.url} (Ctrl+C to stop)...")
-    run(docker_cmd)
+    print(f"Starting agent -> {target_url} (Ctrl+C to stop)...")
+    try:
+        run(docker_cmd)
+    except KeyboardInterrupt:
+        run(["docker", "rm", "-f", "kubedeploy-agent"], capture=True, check=False)
+        print("\nAgent stopped cleanly.")
 
 
 def cmd_backup(args: argparse.Namespace) -> None:
@@ -407,9 +418,9 @@ def main() -> None:
 
     p_up = sub.add_parser("up", help="Start KubeDeploy (DB, migrations, backend, UI)")
     p_up.add_argument("--no-build", action="store_true", help="Skip Docker image rebuild")
-    p_up.add_argument("--admin-user", default="yash0007")
-    p_up.add_argument("--admin-email", default="admin@kubedeploy.local")
-    p_up.add_argument("--admin-password", default="")
+    p_up.add_argument("--admin-user", default="", help="Optional initial admin username")
+    p_up.add_argument("--admin-email", default="", help="Optional initial admin email")
+    p_up.add_argument("--admin-password", default="", help="Optional initial admin password (min 12 chars)")
     p_up.set_defaults(func=cmd_up)
 
     p_down = sub.add_parser("down", help="Stop KubeDeploy containers safely")

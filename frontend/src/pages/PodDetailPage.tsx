@@ -8,9 +8,15 @@ import {
   Download,
   RefreshCw,
   Search,
+  Sparkles,
   Terminal,
 } from "lucide-react";
-import { fetchOperation, fetchPod, fetchPodLogs } from "@/api/endpoints";
+import {
+  analyzeAiPodRequest,
+  fetchOperation,
+  fetchPod,
+  fetchPodLogs,
+} from "@/api/endpoints";
 import { useAuth } from "@/context/AuthContext";
 import { useCluster } from "@/context/ClusterContext";
 import { extractApiError, formatDateTime } from "@/lib/utils";
@@ -34,6 +40,26 @@ export function PodDetailPage() {
   const [previous, setPrevious] = React.useState<boolean>(false);
   const [autoRefresh, setAutoRefresh] = React.useState<boolean>(false);
   const [logSearch, setLogSearch] = React.useState<string>("");
+  const [aiReport, setAiReport] = React.useState<
+    import("@/types/api").AIAnalyzeResponse | null
+  >(null);
+  const [aiBusy, setAiBusy] = React.useState<boolean>(false);
+
+  const runAiPodTriage = async () => {
+    setAiBusy(true);
+    try {
+      const res = await analyzeAiPodRequest(name, selectedClusterId);
+      setAiReport(res);
+    } catch (err) {
+      toast({
+        title: "AI pod analysis failed",
+        description: extractApiError(err, "Unable to triage pod"),
+        variant: "error",
+      });
+    } finally {
+      setAiBusy(false);
+    }
+  };
 
   const podQuery = useQuery({
     queryKey: ["pod", name, selectedClusterId],
@@ -133,12 +159,25 @@ export function PodDetailPage() {
           <ArrowLeft className="h-3.5 w-3.5" />
           Back to Pods
         </Link>
-        <div className="mt-1 flex flex-wrap items-center gap-3">
-          <h2 className="font-mono text-xl font-semibold">{pod.name}</h2>
-          <StatusBadge status={pod.status} />
-          <Badge variant="outline" className="font-mono text-xs">
-            {pod.ready ? "Ready" : "NotReady"}
-          </Badge>
+        <div className="mt-1 flex flex-wrap items-center justify-between gap-3">
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="font-mono text-xl font-semibold">{pod.name}</h2>
+            <StatusBadge status={pod.status} />
+            <Badge variant="outline" className="font-mono text-xs">
+              {pod.ready ? "Ready" : "NotReady"}
+            </Badge>
+          </div>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={runAiPodTriage}
+            disabled={aiBusy}
+            className="gap-1.5"
+          >
+            <Sparkles className="h-3.5 w-3.5 text-primary" />
+            {aiBusy ? "Diagnosing..." : "AI Diagnose Pod"}
+          </Button>
         </div>
         <p className="mt-1 text-xs text-muted-foreground">
           Node: <span className="font-mono">{pod.node ?? "—"}</span> · Pod IP:{" "}
@@ -148,6 +187,31 @@ export function PodDetailPage() {
       </div>
 
       {/* Containers */}
+      {aiReport && (
+        <Card className="border-primary/40 bg-primary/5">
+          <CardHeader className="pb-2">
+            <CardTitle className="flex flex-wrap items-center justify-between gap-2 text-sm text-primary">
+              <span className="flex items-center gap-2">
+                <Sparkles className="h-4 w-4" />
+                ML &amp; AI Pod Triage ({aiReport.engine_mode})
+              </span>
+              <Badge variant="secondary" className="font-mono text-[10px]">
+                {aiReport.ml_classification} ({Math.round(aiReport.ml_confidence * 100)}%)
+              </Badge>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-xs">
+            <p className="font-medium text-foreground">{aiReport.summary}</p>
+            {aiReport.recommendations.length > 0 && (
+              <p className="text-muted-foreground">
+                <span className="font-mono text-primary">Recommended action:</span>{" "}
+                {aiReport.recommendations.join(" · ")}
+              </p>
+            )}
+          </CardContent>
+        </Card>
+      )}
+
       <Card>
         <CardHeader>
           <CardTitle className="flex items-center gap-2 text-sm">

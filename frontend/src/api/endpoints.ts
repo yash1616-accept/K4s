@@ -1,6 +1,12 @@
 import { apiClient } from "./client";
 import type {
   ActivityResponse,
+  AIAnalyzeResponse,
+  AIAskResponse,
+  AIClusterInsightsResponse,
+  AIConfigUpdatePayload,
+  AIGenerateSpecResponse,
+  AIStatusResponse,
   ClusterCreateResponse,
   ClusterInfo,
   ClusterRecord,
@@ -22,8 +28,10 @@ import type {
   Pod,
   PodLogsResponse,
   PodsResponse,
+  PublicRegisterResponse,
   ScaleDeploymentResponse,
   ServicesResponse,
+  SetupStatusResponse,
   TokenResponse,
   User,
   UserRole,
@@ -36,7 +44,7 @@ function clusterParams(clusterId?: number | null) {
 
 export async function loginRequest(username: string, password: string): Promise<TokenResponse> {
   const params = new URLSearchParams();
-  params.append("username", username);
+  params.append("username", username.trim());
   params.append("password", password);
   const { data } = await apiClient.post<TokenResponse>("/api/auth/login", params, {
     headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -44,9 +52,35 @@ export async function loginRequest(username: string, password: string): Promise<
   return data;
 }
 
+export async function fetchSetupStatus(): Promise<SetupStatusResponse> {
+  const { data } = await apiClient.get<SetupStatusResponse>("/api/auth/setup-status");
+  return data;
+}
+
+export async function registerPublicRequest(payload: {
+  username: string;
+  email: string;
+  password: string;
+  role: UserRole;
+  admin_code?: string;
+}): Promise<PublicRegisterResponse> {
+  const { data } = await apiClient.post<PublicRegisterResponse>(
+    "/api/auth/register-public",
+    {
+      ...payload,
+      username: payload.username.trim(),
+    }
+  );
+  return data;
+}
+
 export async function fetchCurrentUser(): Promise<User> {
   const { data } = await apiClient.get<User>("/api/auth/me");
   return data;
+}
+
+export async function logoutRequest(): Promise<void> {
+  await apiClient.post("/api/auth/logout");
 }
 
 export async function fetchHealth(): Promise<HealthResponse> {
@@ -403,6 +437,71 @@ export async function rollbackGitOpsApplicationRequest(
     `/api/gitops/applications/${encodeURIComponent(name)}/rollback`,
     { revision },
     { params: clusterParams(clusterId) }
+  );
+  return data;
+}
+
+export async function fetchAiStatus(): Promise<AIStatusResponse> {
+  const { data } = await apiClient.get<AIStatusResponse>("/api/ai/status");
+  return data;
+}
+
+export async function updateAiConfigRequest(
+  payload: AIConfigUpdatePayload
+): Promise<AIStatusResponse> {
+  const { data } = await apiClient.put<AIStatusResponse>("/api/ai/config", payload);
+  return data;
+}
+
+export async function fetchAiClusterInsights(
+  clusterId?: number | null
+): Promise<AIClusterInsightsResponse> {
+  const { data } = await apiClient.get<AIClusterInsightsResponse>(
+    "/api/ai/cluster-insights",
+    { params: clusterParams(clusterId) }
+  );
+  return data;
+}
+
+export async function askAiCopilotRequest(
+  question: string,
+  clusterId?: number | null
+): Promise<AIAskResponse> {
+  const { data } = await apiClient.post<AIAskResponse>("/api/ai/ask", {
+    question,
+    cluster_id: clusterId ?? null,
+  });
+  return data;
+}
+
+export async function analyzeAiDeploymentRequest(
+  name: string,
+  clusterId?: number | null
+): Promise<AIAnalyzeResponse> {
+  const { data } = await apiClient.get<AIAnalyzeResponse>(
+    `/api/ai/deployments/${encodeURIComponent(name)}/analyze`,
+    { params: clusterParams(clusterId) }
+  );
+  return data;
+}
+
+export async function analyzeAiPodRequest(
+  name: string,
+  clusterId?: number | null
+): Promise<AIAnalyzeResponse> {
+  const { data } = await apiClient.get<AIAnalyzeResponse>(
+    `/api/ai/pods/${encodeURIComponent(name)}/analyze`,
+    { params: clusterParams(clusterId) }
+  );
+  return data;
+}
+
+export async function generateAiAppSpecRequest(
+  prompt: string
+): Promise<AIGenerateSpecResponse> {
+  const { data } = await apiClient.post<AIGenerateSpecResponse>(
+    "/api/ai/generate-app-spec",
+    { prompt }
   );
   return data;
 }
